@@ -144,7 +144,7 @@ Also expected in notebook 01: every camera's image count matches the CSV (0 mism
 
 ## 6. Team conventions
 
-- New pipeline steps go in a **new numbered notebook** (`02_...ipynb`, task id in the name). No standalone `.py` pipeline scripts.
+- New pipeline steps go in a **new numbered notebook** (next free number, task id in the name, e.g. `03_...ipynb`). No standalone `.py` pipeline scripts.
 - Exception: data prep that runs outside the lake (for example, adding districts to the camera list) can be a script in `dataprep/`, with a short README there. See [`dataprep/README.md`](dataprep/README.md).
 - Follow the pattern: setup cell, numbered steps, `flow()` after each stage, idempotent re-runs, a summary cell.
 - Save notebooks **with outputs** (execute before you commit). Keep tqdm progress bars out of long outputs where you can.
@@ -161,7 +161,9 @@ dsde/
 ├── docs/data_contract.md
 ├── lakehouse_notebooks/
 │   ├── 00_lake_setup_T02.ipynb
-│   └── 01_bronze_silver_ingest_T03.ipynb
+│   ├── 01_bronze_silver_ingest_T03.ipynb
+│   └── 02_green_area_bronze_silver_T05.ipynb
+├── scrape/Park_Green_Area/         (scrape_bkk_park.py + output/ CSVs, source for notebook 02)
 ├── dataprep/
 │   ├── README.md
 │   ├── assign_district.py          (camera → Bangkok district, cleans English location)
