@@ -8,3 +8,4 @@ lake/
 *.ducklake
 *.jpg
 .ipynb_checkpoints/
+.env
