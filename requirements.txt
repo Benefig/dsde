@@ -1,6 +1,16 @@
+# Lakehouse (pin: the lake file format is tied to the DuckDB version)
 pyducklake==1.0.19
 duckdb==1.5.6
-pandas
-pyarrow
-pillow
-tqdm
+
+# Data
+pandas>=3.0
+pyarrow>=24
+pillow>=12
+pytz            # pyducklake snapshot calls fail without it
+tqdm>=4.66
+
+# Notebooks
+jupyterlab>=4
+ipykernel>=6
+nbconvert>=7
+nbformat>=5

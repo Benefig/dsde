@@ -1,0 +1,161 @@
+# Bangkok CCTV · Carbon-Green Balance — data pipeline
+
+Course project for 2110403 DSDE. The pipeline turns the BMA CCTV image dataset (and later, green-area and emission data) into a DuckLake lakehouse (`bronze` → `silver` → `gold`), then into analysis and a dashboard.
+
+All pipeline code is in **Jupyter notebooks**, so you can watch the data and the dataflow step by step. The pattern comes from `step0_pyducklake_primer.ipynb` and `tutorial.ipynb`.
+
+| Notebook | Task | What it does |
+|---|---|---|
+| `notebooks/00_lake_setup_T02.ipynb` | T02 | Creates the lake, the contract tables, and runs a pyducklake smoke test |
+| `notebooks/01_bronze_silver_ingest_T03.ipynb` | T03 | Loads `cctv_info.csv` and ~61k images into bronze, transforms to silver, runs data-quality checks |
+
+Table specs and keys: [`docs/data_contract.md`](docs/data_contract.md).
+
+## 1. Requirements
+
+| Item | Needed |
+|---|---|
+| Python | 3.13 (what the project was built and tested on; other 3.x versions are untested) |
+| OS | Windows (tested). macOS / Linux should work but are untested |
+| Disk | ~1.5 GB for the dataset, ~20 MB for the lake |
+| RAM | 4 GB is enough |
+| Dataset | The BMA CCTV folder from the course Drive link (see below) |
+| Git | Any recent version |
+
+Python packages are in [`requirements.txt`](requirements.txt). Two are **pinned**: `pyducklake==1.0.19` and `duckdb==1.5.6`, because the lake file format depends on the DuckDB version. Do not upgrade them separately.
+
+## 2. Setup
+
+### 2.1 Get the code
+
+```bash
+git clone https://github.com/namo89-bot/dsde.git
+cd dsde
+```
+
+### 2.2 Create the environment
+
+Windows (PowerShell):
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m ipykernel install --user --name dsde --display-name "Python (dsde .venv)"
+```
+
+macOS / Linux:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m ipykernel install --user --name dsde --display-name "Python (dsde .venv)"
+```
+
+The last command registers the kernel **`dsde`**. Notebooks are saved with this kernel name, so register it with exactly this name.
+
+### 2.3 Get the dataset
+
+Download the CCTV folder from the Drive link in `2110403_Project_Summary_CCTV.pdf`. It must look like this:
+
+```
+data/
+├── cctv_info.csv
+└── cctv_images/
+    ├── 11/   *.jpg
+    ├── 18/   *.jpg
+    └── ...   (100 camera folders, 61,319 images in total)
+```
+
+Put `data/` in **one** of these places (the notebooks check them in this order):
+
+1. `CCTV_DATA_DIR` environment variable, if set (any path).
+2. `dsde/data/` (inside the repo).
+3. `../data/` (next to the repo folder).
+
+`data/` is git-ignored. **Never commit images or the lake.**
+
+Check it:
+
+```bash
+python -c "from pathlib import Path; p=Path('data'); print(len(list(p.glob('cctv_images/*/*.jpg'))), 'images')"   # expect 61319
+```
+
+## 3. Run
+
+### 3.1 Interactively (recommended)
+
+```bash
+jupyter lab
+```
+
+Open the notebooks in `notebooks/`, choose the kernel **Python (dsde .venv)**, and run **in order: 00, then 01**. Run each cell top to bottom.
+
+- In 01, step 3 hashes ~61k images (about 1 minute) and shows a progress bar.
+- `flow()` prints the row count of every table. Run it after any step to see the data move bronze → silver.
+
+### 3.2 From the command line
+
+```bash
+python -m jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.kernel_name=dsde notebooks/00_lake_setup_T02.ipynb
+python -m jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.kernel_name=dsde --ExecutePreprocessor.timeout=1800 notebooks/01_bronze_silver_ingest_T03.ipynb
+```
+
+### 3.3 Expected result
+
+After notebook 01 the `flow()` table shows:
+
+| layer | table | rows |
+|---|---|---|
+| bronze | camera_info | 100 |
+| bronze | image_manifest | 61,319 |
+| silver | camera_info | 100 |
+| silver | image_manifest | 61,319 |
+| silver | detections | 0 (filled later in T12) |
+
+Also expected in notebook 01: every camera's image count matches the CSV (0 mismatches), and the replay step (5) creates no new snapshot.
+
+## 4. How the lake works (short)
+
+- Everything is in `lake/` (git-ignored): `metadata.ducklake` (catalog) and `data/` (Parquet files). Catalog name in SQL: `cctv`, for example `cctv.silver.image_manifest`.
+- **Bronze** = raw values as text + `source_file`, `source_row_number`, `file_sha256`, `ingested_at`. **Silver** = typed and validated. **Gold** = analysis-ready.
+- Re-running is safe. Guards skip files and keys already loaded, and a re-run creates no new snapshot.
+- Start over: set `RESET = True` in the setup cell of notebook 00, run it, then set it back to `False`. Or delete the `lake/` folder.
+
+## 5. Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `AssertionError: dataset not found` | `data/cctv_info.csv` is missing. See 2.3, or set `CCTV_DATA_DIR`. |
+| `No such kernel: dsde` / wrong kernel | Run the `ipykernel install` command in 2.2 again. |
+| `DATA_PATH parameter ... does not match existing data path in the catalog` | You moved or copied `lake/`. The catalog stores an absolute path. Delete `lake/` and re-run 00 then 01. |
+| A stray file such as `CUCU_2...ducklake` appears in the repo | A relative or backslash path was passed to `Catalog(...)`. Use an absolute path, and delete the stray file. |
+| `ModuleNotFoundError: pytz` | `pip install pytz` (it is in `requirements.txt`). |
+| `pip install` hangs on a big wheel | Slow network. Retry, or use `pip install --default-timeout 100 -r requirements.txt`. |
+| Notebook 01 fails with a missing table error | Run notebook 00 first: it creates the tables 01 loads into. |
+| `append` puts values in the wrong columns | `append` matches columns **by position**. Build Arrow tables in schema order. |
+| Windows long-path or Thai file-name errors | Run from a short path, for example `C:\dsde`, and keep the console in UTF-8 (`$env:PYTHONIOENCODING="utf-8"`). |
+
+## 6. Team conventions
+
+- New pipeline steps go in a **new numbered notebook** (`02_...ipynb`, task id in the name). No standalone `.py` pipeline scripts.
+- Follow the pattern: setup cell, numbered steps, `flow()` after each stage, idempotent re-runs, a summary cell.
+- Save notebooks **with outputs** (execute before you commit). Keep tqdm progress bars out of long outputs where you can.
+- Schema changes: edit `docs/data_contract.md` first, then notebook 00.
+- Tick the task in the Gantt sheet (column "เสร็จ") when it is done.
+- Commit with your own GitHub account. Do not commit `data/`, `lake/`, `.venv/` or image files (the `.gitignore` blocks them).
+
+## 7. Repo layout
+
+```
+dsde/
+├── README.md
+├── requirements.txt
+├── docs/data_contract.md
+├── notebooks/
+│   ├── 00_lake_setup_T02.ipynb
+│   └── 01_bronze_silver_ingest_T03.ipynb
+├── data/        (git-ignored, dataset)
+└── lake/        (git-ignored, generated DuckLake)
+```
