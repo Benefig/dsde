@@ -9,3 +9,7 @@ lake/
 *.jpg
 .ipynb_checkpoints/
 .env
+
+# dataprep: district boundary file (266 MB, over the GitHub file limit)
+dataprep/geo/
+*.geojson

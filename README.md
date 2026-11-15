@@ -142,6 +142,7 @@ Also expected in notebook 01: every camera's image count matches the CSV (0 mism
 ## 6. Team conventions
 
 - New pipeline steps go in a **new numbered notebook** (`02_...ipynb`, task id in the name). No standalone `.py` pipeline scripts.
+- Exception: data prep that runs outside the lake (for example, adding districts to the camera list) can be a script in `dataprep/`, with a short README there. See [`dataprep/README.md`](dataprep/README.md).
 - Follow the pattern: setup cell, numbered steps, `flow()` after each stage, idempotent re-runs, a summary cell.
 - Save notebooks **with outputs** (execute before you commit). Keep tqdm progress bars out of long outputs where you can.
 - Schema changes: edit `docs/data_contract.md` first, then notebook 00.
@@ -158,6 +159,12 @@ dsde/
 ├── notebooks/
 │   ├── 00_lake_setup_T02.ipynb
 │   └── 01_bronze_silver_ingest_T03.ipynb
+├── dataprep/
+│   ├── README.md
+│   ├── assign_district.py          (camera → Bangkok district, cleans English location)
+│   ├── cctv_info_with_district.csv
+│   ├── cctv_by_district.csv
+│   └── geo/     (git-ignored, 266 MB district boundary file)
 ├── data/        (git-ignored, dataset)
 └── lake/        (git-ignored, generated DuckLake)
 ```
