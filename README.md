@@ -11,6 +11,8 @@ All pipeline code is in **Jupyter notebooks**, so you can watch the data and the
 
 Table specs and keys: [`docs/data_contract.md`](docs/data_contract.md).
 
+**Just want the green-area data as CSV?** Run `python scrape/Park_Green_Area/scrape_bkk_park.py` (standard library only, no setup). It writes three CSV files to `scrape/Park_Green_Area/output/`. Add `--english` for English column names. Source: Rocket Media Lab "Bangkok parks 2025", CC BY 4.0.
+
 **Shared cloud lake (optional):** by default each person has a private local lake. To share one lake across the team (Supabase Postgres + Cloudflare R2), follow [`docs/cloud_lakehouse_setup.md`](docs/cloud_lakehouse_setup.md) and set `LAKE_MODE=cloud` in `.env` (template: `.env.example`).
 
 ## 1. Requirements

@@ -9,3 +9,5 @@ lake/
 *.jpg
 .ipynb_checkpoints/
 .env
+cache/
+_download_test/
