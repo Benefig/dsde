@@ -6,8 +6,9 @@ All pipeline code is in **Jupyter notebooks**, so you can watch the data and the
 
 | Notebook | Task | What it does |
 |---|---|---|
-| `notebooks/00_lake_setup_T02.ipynb` | T02 | Creates the lake, the contract tables, and runs a pyducklake smoke test |
-| `notebooks/01_bronze_silver_ingest_T03.ipynb` | T03 | Loads `cctv_info.csv` and ~61k images into bronze, transforms to silver, runs data-quality checks |
+| `lakehouse_notebooks/00_lake_setup_T02.ipynb` | T02 | Creates the lake, the contract tables, and runs a pyducklake smoke test |
+| `lakehouse_notebooks/01_bronze_silver_ingest_T03.ipynb` | T03 | Loads `cctv_info.csv` and ~61k images into bronze, transforms to silver, runs data-quality checks |
+| `lakehouse_notebooks/02_green_area_bronze_silver_T05.ipynb` | T05 | Loads the three scraped park / green-area CSVs into bronze and transforms the district green area to silver (needs the CSVs from `scrape/Park_Green_Area/`) |
 
 Table specs and keys: [`docs/data_contract.md`](docs/data_contract.md).
 
@@ -94,7 +95,7 @@ python -c "from pathlib import Path; p=Path('data'); print(len(list(p.glob('cctv
 jupyter lab
 ```
 
-Open the notebooks in `notebooks/`, choose the kernel **Python (dsde .venv)**, and run **in order: 00, then 01**. Run each cell top to bottom.
+Open the notebooks in `lakehouse_notebooks/`, choose the kernel **Python (dsde .venv)**, and run **in order: 00, then 01, then 02** (02 needs the CSVs from `scrape/Park_Green_Area/`). Run each cell top to bottom.
 
 - In 01, step 3 hashes ~61k images (about 1 minute) and shows a progress bar.
 - `flow()` prints the row count of every table. Run it after any step to see the data move bronze → silver.
@@ -102,8 +103,8 @@ Open the notebooks in `notebooks/`, choose the kernel **Python (dsde .venv)**, a
 ### 3.2 From the command line
 
 ```bash
-python -m jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.kernel_name=dsde notebooks/00_lake_setup_T02.ipynb
-python -m jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.kernel_name=dsde --ExecutePreprocessor.timeout=1800 notebooks/01_bronze_silver_ingest_T03.ipynb
+python -m jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.kernel_name=dsde lakehouse_notebooks/00_lake_setup_T02.ipynb
+python -m jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.kernel_name=dsde --ExecutePreprocessor.timeout=1800 lakehouse_notebooks/01_bronze_silver_ingest_T03.ipynb
 ```
 
 ### 3.3 Expected result
@@ -143,7 +144,7 @@ Also expected in notebook 01: every camera's image count matches the CSV (0 mism
 
 ## 6. Team conventions
 
-- New pipeline steps go in a **new numbered notebook** (`02_...ipynb`, task id in the name). No standalone `.py` pipeline scripts.
+- New pipeline steps go in a **new numbered notebook** (next free number, task id in the name, e.g. `03_...ipynb`). No standalone `.py` pipeline scripts.
 - Exception: data prep that runs outside the lake (for example, adding districts to the camera list) can be a script in `dataprep/`, with a short README there. See [`dataprep/README.md`](dataprep/README.md).
 - Follow the pattern: setup cell, numbered steps, `flow()` after each stage, idempotent re-runs, a summary cell.
 - Save notebooks **with outputs** (execute before you commit). Keep tqdm progress bars out of long outputs where you can.
@@ -158,9 +159,11 @@ dsde/
 ├── README.md
 ├── requirements.txt
 ├── docs/data_contract.md
-├── notebooks/
+├── lakehouse_notebooks/
 │   ├── 00_lake_setup_T02.ipynb
-│   └── 01_bronze_silver_ingest_T03.ipynb
+│   ├── 01_bronze_silver_ingest_T03.ipynb
+│   └── 02_green_area_bronze_silver_T05.ipynb
+├── scrape/Park_Green_Area/         (scrape_bkk_park.py + output/ CSVs, source for notebook 02)
 ├── dataprep/
 │   ├── README.md
 │   ├── assign_district.py          (camera → Bangkok district, cleans English location)
