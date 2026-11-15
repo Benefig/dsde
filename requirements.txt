@@ -8,6 +8,7 @@ pyarrow>=24
 pillow>=12
 pytz            # pyducklake snapshot calls fail without it
 tqdm>=4.66
+geopandas>=1.0  # dataprep/assign_district.py
 
 # Notebooks
 jupyterlab>=4
