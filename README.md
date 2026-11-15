@@ -164,6 +164,7 @@ dsde/
 │   ├── 01_bronze_silver_ingest_T03.ipynb
 │   └── 02_green_area_bronze_silver_T05.ipynb
 ├── scrape/Park_Green_Area/         (scrape_bkk_park.py + output/ CSVs, source for notebook 02)
+├── scrape/TGO_Truck_EF/            (parse_tgo_truck_ef.py + output/truck_emission_factors.csv; TGO truck emission factors, 188 items; reads a hand-downloaded PDF kept in git-ignored input/)
 ├── dataprep/
 │   ├── README.md
 │   ├── assign_district.py          (camera → Bangkok district, cleans English location)
