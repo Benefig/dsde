@@ -38,7 +38,17 @@ Every source column is `STRING` and nullable. Four ingest-metadata columns are a
 | `bronze.camera_info` | `camera_id, location, location_detail, location_en, location_detail_en, latitude, longitude, ip_address, image_count` | same file hash → skip file; known `camera_id` → skip row |
 | `bronze.image_manifest` | `file_name, rel_path, size_bytes, width, height, is_readable` | known `rel_path` → not hashed or inserted again |
 
-Later bronze tables: `green_area`, `candidate_sites` (T05), `emission_factor` (T08), `vehicle_density` (T10), each with `source_url` and fetch time.
+Scraped bronze tables (planned layout; the CSV script is `scrape/Park_Green_Area/scrape_bkk_park.py`; source: Rocket Media Lab "Bangkok parks 2025", CC BY 4.0, from the BMA Environment Office). Same four ingest columns plus `source_url`:
+
+| Table | Rows | Source columns (text) | Guard |
+|---|---|---|---|
+| `bronze.green_area` | 50 | `district, population, green_area_sqm, green_sqm_per_person, accessible_park_sqm, accessible_park_sqm_per_person` | file hash; content + occurrence number |
+| `bronze.park_accessible` | 281 | `district, park_name, coordinates, size_sqm, size_class_radius` | same |
+| `bronze.park_15min` | 495 | `district, park_name, coordinates, development_type, area_rai_ngan_wa, area_sqm, owner` | same |
+
+Row guard: a row is new unless a row with identical content and the same occurrence number is already in bronze, so repeated rows in the source are kept (bronze keeps what was received). Known source issues for T07: 3 duplicate `(district, park_name, coordinates)` in `park_accessible` (one pair with conflicting sizes 1,050.80 vs 1000); 2 of 495 15-minute-park coordinates do not parse and 6 fall outside the Bangkok box. Green area is **district level only** (risk R5). Attribute the data to Rocket Media Lab and the BMA Environment Office wherever it is shown.
+
+Still to come: `candidate_sites` (T05, vacant-land layer), `emission_factor` (T08), `vehicle_density` (T10).
 
 ## Silver (typed + validated)
 
