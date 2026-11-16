@@ -2,8 +2,8 @@
 """Download BMA monthly intersection vehicle counts and assign them to khwaeng.
 
 Install: python -m pip install openpyxl
-Run: python scrape_bangkok_vehicle_counts.py --month 2026-09 --format csv --output traffic.csv
-Omit --month for the latest posted monthly XLSX. No API key.
+Run: python scrape_bangkok_vehicle_counts.py --months 2 --format csv --output traffic.csv --coverage-output coverage.csv
+By default, fetch the two latest published XLSX reports. No API key.
 """
 
 import argparse
@@ -14,19 +14,21 @@ import math
 import re
 import sys
 import unicodedata
+from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
-from html.parser import HTMLParser
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.parse import urlencode, urljoin
 from urllib.request import Request, urlopen
+from zipfile import BadZipFile
 
 from openpyxl import load_workbook
 
 SOURCE = "https://traffic.bangkok.go.th/re_intersection/intersection/intersection.html"
 MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
 REPORT_NAME = re.compile(r"(Jan|Feb|Mar|Apr|May|June?|July?|Aug|Sep|Oct|Nov|Dec)(20\d{2})\.xlsx$", re.I)
+REPORT_PATH = re.compile(r"""["']((?:\./)?25\d{2}/([A-Za-z]+\d{4}\.xlsx))["']""", re.I)
 THAI_DATE = re.compile(r"\(?(\d{1,2})\s*([ก-๙.\s]+?)\s*(\d{2}|\d{4})\s*\)?$")
 COLUMNS = (
     "report_month", "district", "district_code", "khwaeng", "khwaeng_code",
@@ -34,6 +36,10 @@ COLUMNS = (
     "passenger_cars", "vans_pickups", "large_buses", "small_buses", "trucks", "three_wheelers",
     "count_vehicles", "road_total_reported", "intersection_total_reported",
     "latitude", "longitude", "area_status", "near_boundary_within_20m", "source_row",
+)
+COVERAGE_COLUMNS = (
+    "report_month", "district", "district_code", "coverage_status",
+    "intersection_count", "observation_count",
 )
 
 BOUNDARY_LAYER = (
@@ -121,40 +127,31 @@ def filename_month(filename):
         return f"{match[2]}-{MONTHS.index(match[1][:3].lower()) + 1:02}"
 
 
-class ReportLinks(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.reports = {}
-
-    def handle_starttag(self, tag, attributes):
-        if tag != "a":
-            return
-        href = dict(attributes).get("href", "")
-        if not re.fullmatch(r"25\d{2}/[A-Za-z]+\d{4}\.xlsx", href):
-            return
-        month = filename_month(href.rsplit("/", 1)[1])
-        if month:
-            self.reports[month] = urljoin(SOURCE, href)
-
-
 def download(url):
     try:
         request = Request(url, headers={"User-Agent": "BangkokMonthlyTraffic/1.0"})
         with urlopen(request, timeout=20) as response:
             return response.read()
-    except OSError:
-        raise ValueError("Download failed for " + url) from None
+    except OSError as error:
+        raise ValueError(f"Download failed for {url}: {error}") from error
 
 
-def report_url(month=None):
-    parser = ReportLinks()
-    parser.feed(download(SOURCE).decode("utf-8"))
-    if not parser.reports:
+def select_reports(month, months):
+    archive = download(SOURCE).decode("utf-8")
+    reports = {}
+    # The archive can list XLSX paths in the data used to render its paginated cards.
+    for href, filename in REPORT_PATH.findall(archive):
+        report_month = filename_month(filename)
+        if report_month:
+            reports[report_month] = urljoin(SOURCE, href)
+    if not reports:
         raise ValueError("No monthly XLSX files found on the BMA traffic page.")
-    month = month or max(parser.reports)
-    if month not in parser.reports:
+    if month and month not in reports:
         raise ValueError(f"No monthly XLSX is listed for {month}.")
-    return month, parser.reports[month]
+    available = sorted(report_month for report_month in reports if not month or report_month <= month)
+    if len(available) < months:
+        raise ValueError(f"Requested {months} reports, but only {len(available)} are listed through {available[-1]}.")
+    return [(report_month, reports[report_month]) for report_month in available[-months:]]
 
 
 def threshold_neighbors(areas, lon, lat, match_code):
@@ -291,69 +288,128 @@ def parse_report(raw, month, areas):
     return records
 
 
-def get_data(month, input_path, district, khwaeng):
+def district_coverage(month, districts, rows):
+    observation_counts = Counter()
+    intersections = defaultdict(set)
+    for row in rows:
+        code = row["district_code"]
+        if code:
+            observation_counts[code] += 1
+            intersections[code].add(row["intersection_id"])
+    return [
+        {
+            "report_month": month,
+            "district": name,
+            "district_code": code,
+            "coverage_status": "observed" if observation_counts[code] else "no_data",
+            "intersection_count": len(intersections[code]),
+            "observation_count": observation_counts[code],
+        }
+        for code, name in sorted(districts.items())
+    ]
+
+
+def get_data(month, input_path, district, khwaeng, months=1):
     if input_path:
         month = month or filename_month(input_path.name)
         if month is None:
             raise ValueError("Use --month YYYY-MM with an XLSX whose filename does not identify its month.")
     with ThreadPoolExecutor(max_workers=2) as pool:
         boundaries = pool.submit(download, BOUNDARY_QUERY)
-        if input_path:
-            raw, url = input_path.read_bytes(), None
-        else:
-            month, url = report_url(month)
-            raw = download(url)
+        selected = [(month, None)] if input_path else select_reports(month, months)
         areas = read_areas(json.loads(boundaries.result()))
-    records = parse_report(raw, month, areas)
-    rows = [row for row in records if
-            (not district or (row["district"] and matches(district, row["district_code"], row["district"], "", "เขต")))
-            and (not khwaeng or (row["khwaeng"] and matches(khwaeng, row["khwaeng_code"], row["khwaeng"], "", "แขวง")))]
-    rows.sort(key=lambda row: (row["khwaeng_code"] or "999999", row["source_row"]))
+
+    selected_areas = [
+        area for area in areas
+        if matches(district, area["district_code"], area["district"], "", "เขต")
+        and matches(khwaeng, area["khwaeng_code"], area["khwaeng"], "", "แขวง")
+    ]
+    districts = {area["district_code"]: area["district"] for area in selected_areas}
+    khwaeng_codes = {area["khwaeng_code"] for area in selected_areas}
+    rows, coverage_rows = [], []
+    for report_month, url in selected:
+        raw = input_path.read_bytes() if input_path else download(url)
+        try:
+            records = parse_report(raw, report_month, areas)
+        except (BadZipFile, ValueError) as error:
+            raise ValueError(f"Could not parse report for {report_month}: {error}") from error
+        if district or khwaeng:
+            records = [row for row in records if row["khwaeng_code"] in khwaeng_codes]
+        records.sort(key=lambda row: (row["khwaeng_code"] or "999999", row["source_row"]))
+        rows.extend(records)
+        coverage_rows.extend(district_coverage(report_month, districts, records))
+
+    single_month, single_url = selected[0] if len(selected) == 1 else (None, None)
     return {
-        "report_month": month, "metric": "vehicle_count", "unit": "vehicles", "source_frequency": "monthly",
-        "source_page": SOURCE, "source_xlsx": url, "boundary_source": BOUNDARY_LAYER,
+        "report_month": single_month, "metric": "vehicle_count", "unit": "vehicles", "source_frequency": "monthly",
+        "source_page": SOURCE, "source_xlsx": single_url, "boundary_source": BOUNDARY_LAYER,
+        "reports": [{"report_month": month, "source_xlsx": url} for month, url in selected],
         "coverage": {
-            "intersection_count": len({row["intersection_id"] for row in rows}),
+            "district_count": len({row["district_code"] for row in rows if row["district_code"]}),
+            "expected_district_count": len(districts),
+            # Intersection IDs are numbered independently in each workbook.
+            "intersection_count": len({(row["report_month"], row["intersection_id"]) for row in rows}),
             "khwaeng_count": len({row["khwaeng_code"] for row in rows if row["khwaeng_code"]}),
-            "unassigned_intersection_count": len({row["intersection_id"] for row in rows if not row["khwaeng_code"]}),
+            "unassigned_intersection_count": len({
+                (row["report_month"], row["intersection_id"]) for row in rows if not row["khwaeng_code"]
+            }),
         },
+        "district_coverage": coverage_rows,
         "rows": rows,
     }
 
 
+def csv_content(rows, columns):
+    buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(buffer, fieldnames=columns)
+    writer.writeheader()
+    writer.writerows(rows)
+    return buffer.getvalue()
+
+
+def write_output(content, destination, encoding):
+    temp = NamedTemporaryFile(mode="w", encoding=encoding, newline="", dir=destination.parent, delete=False)
+    path = Path(temp.name)
+    try:
+        with temp:
+            temp.write(content)
+        path.replace(destination)
+    finally:
+        path.unlink(missing_ok=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--month", help="YYYY-MM, Gregorian")
+    parser.add_argument("--month", help="End at this published month (YYYY-MM, Gregorian); defaults to one report")
+    parser.add_argument("--months", type=int, choices=(1, 2), help="Number of published reports to combine (default: 2)")
     parser.add_argument("--input", type=Path, help="Use a local BMA XLSX")
     parser.add_argument("--district", help="Thai name or district code")
     parser.add_argument("--khwaeng", help="Thai name or six-digit code")
     parser.add_argument("--format", choices=("json", "csv"), default="json")
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--coverage-output", type=Path, help="Write a CSV of district coverage per report month")
     args = parser.parse_args()
     if args.month and not re.fullmatch(r"20\d{2}-(0[1-9]|1[0-2])", args.month):
         parser.error("--month must be YYYY-MM, for example 2026-09")
+    if args.input and args.months == 2:
+        parser.error("--input accepts a single workbook")
+    if args.output and args.coverage_output and args.output.resolve() == args.coverage_output.resolve():
+        parser.error("--output and --coverage-output must use different files")
+    months = args.months or (1 if args.month or args.input else 2)
     try:
-        data = get_data(args.month, args.input, args.district, args.khwaeng)
+        data = get_data(args.month, args.input, args.district, args.khwaeng, months)
         if args.format == "json":
             content = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
         else:
-            buffer = io.StringIO(newline="")
-            writer = csv.DictWriter(buffer, fieldnames=COLUMNS)
-            writer.writeheader()
-            writer.writerows(data["rows"])
-            content = buffer.getvalue()
+            content = csv_content(data["rows"], COLUMNS)
         if args.output:
             encoding = "utf-8-sig" if args.format == "csv" else "utf-8"
-            temp = NamedTemporaryFile(mode="w", encoding=encoding, newline="", dir=args.output.parent, delete=False)
-            path = Path(temp.name)
-            try:
-                with temp:
-                    temp.write(content)
-                path.replace(args.output)
-            finally:
-                path.unlink(missing_ok=True)
+            write_output(content, args.output, encoding)
         else:
             sys.stdout.write(content)
+        if args.coverage_output:
+            write_output(csv_content(data["district_coverage"], COVERAGE_COLUMNS),
+                         args.coverage_output, "utf-8-sig")
     except (OSError, ValueError, KeyError, TypeError) as error:
         parser.exit(1, f"Traffic report failed: {error}\n")
 
