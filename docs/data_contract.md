@@ -38,7 +38,7 @@ Every source column is `STRING` and nullable. Four ingest-metadata columns are a
 | `bronze.camera_info` | `camera_id, location, location_detail, location_en, location_detail_en, latitude, longitude, ip_address, image_count` | same file hash → skip file; known `camera_id` → skip row |
 | `bronze.image_manifest` | `file_name, rel_path, size_bytes, width, height, is_readable` | known `rel_path` → not hashed or inserted again |
 
-Scraped bronze tables (loaded by `lakehouse_notebooks/02_green_area_bronze_silver_T05.ipynb` from the CSVs written by `scrape/Park_Green_Area/scrape_bkk_park.py`; source: Rocket Media Lab "Bangkok parks 2025", CC BY 4.0, from the BMA Environment Office). Same four ingest columns plus `source_url`:
+Scraped bronze tables (loaded by `lakehouse_notebooks/02_green_area_bronze_silver_T05.ipynb` from the CSVs written by `scrape/Green_Area/Park_Green_Area/scrape_bkk_park.py`; source: Rocket Media Lab "Bangkok parks 2025", CC BY 4.0, from the BMA Environment Office). Same four ingest columns plus `source_url`:
 
 | Table | Rows | Source columns (text) | Guard |
 |---|---|---|---|
