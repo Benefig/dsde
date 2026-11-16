@@ -2,7 +2,7 @@
 """Download BMA monthly intersection vehicle counts and assign them to khwaeng.
 
 Install: python -m pip install openpyxl
-Run: python scrape_bangkok_vehicle_counts.py --months 2 --format csv --output traffic.csv --coverage-output coverage.csv
+Run: python scrape_bangkok_vehicle_counts.py --months 6 --format csv --output traffic.csv --coverage-output coverage.csv
 By default, fetch the two latest published XLSX reports. No API key.
 """
 
@@ -150,7 +150,10 @@ def select_reports(month, months):
         raise ValueError(f"No monthly XLSX is listed for {month}.")
     available = sorted(report_month for report_month in reports if not month or report_month <= month)
     if len(available) < months:
-        raise ValueError(f"Requested {months} reports, but only {len(available)} are listed through {available[-1]}.")
+        raise ValueError(
+            f"Requested {months} reports, but only {len(available)} monthly XLSX reports "
+            f"are listed through {available[-1]}."
+        )
     return [(report_month, reports[report_month]) for report_month in available[-months:]]
 
 
@@ -381,7 +384,8 @@ def write_output(content, destination, encoding):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--month", help="End at this published month (YYYY-MM, Gregorian); defaults to one report")
-    parser.add_argument("--months", type=int, choices=(1, 2), help="Number of published reports to combine (default: 2)")
+    parser.add_argument("--months", type=int, metavar="N",
+                        help="Number of published XLSX reports to combine, skipping unlisted months (default: 2)")
     parser.add_argument("--input", type=Path, help="Use a local BMA XLSX")
     parser.add_argument("--district", help="Thai name or district code")
     parser.add_argument("--khwaeng", help="Thai name or six-digit code")
@@ -391,8 +395,10 @@ def main():
     args = parser.parse_args()
     if args.month and not re.fullmatch(r"20\d{2}-(0[1-9]|1[0-2])", args.month):
         parser.error("--month must be YYYY-MM, for example 2026-09")
-    if args.input and args.months == 2:
-        parser.error("--input accepts a single workbook")
+    if args.months is not None and args.months < 1:
+        parser.error("--months must be a positive integer")
+    if args.input and args.months not in (None, 1):
+        parser.error("--input accepts a single workbook; use --months 1 or omit --months")
     if args.output and args.coverage_output and args.output.resolve() == args.coverage_output.resolve():
         parser.error("--output and --coverage-output must use different files")
     months = args.months or (1 if args.month or args.input else 2)
