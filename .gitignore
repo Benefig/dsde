@@ -15,4 +15,4 @@ dataprep/geo/
 *.geojson
 cache/
 _download_test/
-scrape/TGO_Truck_EF/input/
+scrape/CO2_Emission/TGO_Truck_EF/input/
