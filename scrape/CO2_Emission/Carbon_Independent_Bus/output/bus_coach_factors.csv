@@ -1,0 +1,14 @@
+﻿mode,g_per_km,g_per_mile,g_per_km_converted,g_per_mile_converted,source,source_ref,notes
+bus,60,100,1,0,NRF,1,
+bus,89,140,0,1,Defra,2,(June 07) the most detailed source
+bus,89,140,0,1,DfT,3,"used in the Defra calculator, based on [2]"
+bus,90,140,1,0,Hillman,4,(London buses)
+bus,90,140,0,1,Lynas,5,(London buses)
+bus,110,170,1,0,,6,
+bus,160,250,1,0,Hillman,4,(outside London)
+bus,170,270,0,1,Lynas,5,(outside London)
+coach,28,40,0,1,Goodall,7,
+coach,50,80,1,0,,6,
+coach,80,130,1,0,Hillman,4,
+coach,80,130,0,1,Lynas,5,
+coach,89,140,0,1,,8,"referring to National Atmospheric Emissions Inventory, and unusually making no distinction from buses"

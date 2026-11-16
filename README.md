@@ -8,11 +8,11 @@ All pipeline code is in **Jupyter notebooks**, so you can watch the data and the
 |---|---|---|
 | `lakehouse_notebooks/00_lake_setup_T02.ipynb` | T02 | Creates the lake, the contract tables, and runs a pyducklake smoke test |
 | `lakehouse_notebooks/01_bronze_silver_ingest_T03.ipynb` | T03 | Loads `cctv_info.csv` and ~61k images into bronze, transforms to silver, runs data-quality checks |
-| `lakehouse_notebooks/02_green_area_bronze_silver_T05.ipynb` | T05 | Loads the three scraped park / green-area CSVs into bronze and transforms the district green area to silver (needs the CSVs from `scrape/Park_Green_Area/`) |
+| `lakehouse_notebooks/02_green_area_bronze_silver_T05.ipynb` | T05 | Loads the three scraped park / green-area CSVs into bronze and transforms the district green area to silver (needs the CSVs from `scrape/Green_Area/Park_Green_Area/`) |
 
 Table specs and keys: [`docs/data_contract.md`](docs/data_contract.md).
 
-**Just want the green-area data as CSV?** Run `python scrape/Park_Green_Area/scrape_bkk_park.py` (standard library only, no setup). It writes three CSV files to `scrape/Park_Green_Area/output/`. Add `--english` for English column names. Source: Rocket Media Lab "Bangkok parks 2025", CC BY 4.0.
+**Just want the green-area data as CSV?** Run `python scrape/Green_Area/Park_Green_Area/scrape_bkk_park.py` (standard library only, no setup). It writes three CSV files to `scrape/Green_Area/Park_Green_Area/output/`. Add `--english` for English column names. Source: Rocket Media Lab "Bangkok parks 2025", CC BY 4.0.
 
 **Shared cloud lake (optional):** by default each person has a private local lake. To share one lake across the team (Supabase Postgres + Cloudflare R2), follow [`docs/cloud_lakehouse_setup.md`](docs/cloud_lakehouse_setup.md) and set `LAKE_MODE=cloud` in `.env` (template: `.env.example`).
 
@@ -95,7 +95,7 @@ python -c "from pathlib import Path; p=Path('data'); print(len(list(p.glob('cctv
 jupyter lab
 ```
 
-Open the notebooks in `lakehouse_notebooks/`, choose the kernel **Python (dsde .venv)**, and run **in order: 00, then 01, then 02** (02 needs the CSVs from `scrape/Park_Green_Area/`). Run each cell top to bottom.
+Open the notebooks in `lakehouse_notebooks/`, choose the kernel **Python (dsde .venv)**, and run **in order: 00, then 01, then 02** (02 needs the CSVs from `scrape/Green_Area/Park_Green_Area/`). Run each cell top to bottom.
 
 - In 01, step 3 hashes ~61k images (about 1 minute) and shows a progress bar.
 - `flow()` prints the row count of every table. Run it after any step to see the data move bronze → silver.
@@ -163,8 +163,9 @@ dsde/
 │   ├── 00_lake_setup_T02.ipynb
 │   ├── 01_bronze_silver_ingest_T03.ipynb
 │   └── 02_green_area_bronze_silver_T05.ipynb
-├── scrape/Park_Green_Area/         (scrape_bkk_park.py + output/ CSVs, source for notebook 02)
-├── scrape/TGO_Truck_EF/            (parse_tgo_truck_ef.py + output/truck_emission_factors.csv; TGO truck emission factors, 188 items; reads a hand-downloaded PDF kept in git-ignored input/)
+├── scrape/Green_Area/Park_Green_Area/        (scrape_bkk_park.py + output/ CSVs, source for notebook 02)
+├── scrape/CO2_Emission/TGO_Truck_EF/ (parse_tgo_truck_ef.py + output/truck_emission_factors.csv; TGO truck emission factors, 188 items; reads a hand-downloaded PDF kept in git-ignored input/)
+├── scrape/CO2_Emission/Carbon_Independent_Bus/ (scrape_carbon_independent_bus.py + output/ CSVs; UK per-passenger bus and coach CO2 factors from carbonindependent.org, cached page in git-ignored cache/)
 ├── dataprep/
 │   ├── README.md
 │   ├── assign_district.py          (camera → Bangkok district, cleans English location)
