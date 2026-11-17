@@ -48,7 +48,20 @@ Scraped bronze tables (loaded by `lakehouse_notebooks/02_green_area_bronze_silve
 
 Row guard: a row is new unless a row with identical content and the same occurrence number is already in bronze, so repeated rows in the source are kept (bronze keeps what was received). Known source issues for T07: 3 duplicate `(district, park_name, coordinates)` in `park_accessible` (one pair with conflicting sizes 1,050.80 vs 1000); 2 of 495 15-minute-park coordinates do not parse and 6 fall outside the Bangkok box. Green area is **district level only** (risk R5). Attribute the data to Rocket Media Lab and the BMA Environment Office wherever it is shown.
 
-Still to come: `candidate_sites` (T05, vacant-land layer), `emission_factor` (T08), `vehicle_density` (T10).
+Emission-factor bronze tables `ecosticker_vehicles`, `bus_coach_factors`, `truck_emission_factors`: see `lakehouse_notebooks/03_COemit_bronze_silver_T23.ipynb`.
+
+Traffic bronze tables (loaded by `lakehouse_notebooks/04_traffic_density_bronze_silver_T10.ipynb`; source: BMA Traffic and Transport Dept monthly intersection counts, scraped by `scrape/Traffic_Density/Dense/scrape_bangkok_vehicle_counts.py`). Same ingest columns plus `source_url`:
+
+| Table | Source file | Source columns (text) |
+|---|---|---|
+| `bronze.traffic_count` | `Dense/output/t.csv` | `report_month, district, district_code, khwaeng, khwaeng_code, survey_date, intersection_id, intersection, road, time_band, time_label, passenger_cars, vans_pickups, large_buses, small_buses, trucks, three_wheelers, count_vehicles, road_total_reported, intersection_total_reported, latitude, longitude, area_status, near_boundary_within_20m, source_row` |
+| `bronze.traffic_coverage` | `Dense/district_coverage.csv` | `report_month, district, district_code, coverage_status, intersection_count, observation_count` |
+| `bronze.traffic_coord_fix` | `Dense/clean/coord_fixes.csv` (team-curated) | `report_month, intersection_id, intersection, latitude, longitude, district_code, district, khwaeng_code, khwaeng, outside_boundary_m, coord_source, confidence` |
+| `bronze.traffic_intersection_alias` | `Dense/clean/intersection_aliases.csv` (team-curated) | `alias, canonical, reason` |
+
+`Dense/clean/t_clean.csv` and `district_mean.csv` are silver-level reference outputs, not bronze: notebook 04 rebuilds them from bronze and asserts that silver matches them.
+
+Still to come: `candidate_sites` (T05, vacant-land layer).
 
 ## Silver (typed + validated)
 
@@ -56,10 +69,17 @@ Still to come: `candidate_sites` (T05, vacant-land layer), `emission_factor` (T0
 |---|---|---|
 | `silver.camera_info` | `camera_id` | typed; `latitude` 13.4–14.1, `longitude` 100.2–101.0; `image_count` = count claimed by the csv |
 | `silver.image_manifest` | `image_id` (also unique `rel_path`) | `camera_id`, `captured_at`, `service_date`, `hour_bkk`, `rel_path`, `file_name`, `size_bytes`, `width`, `height`, `file_sha256`. Only readable images with a known camera |
-| `silver.green_area` | `district_name_th` | from `bronze.green_area`: `population`, `green_area_sqm`, `green_sqm_per_person` (published), `green_sqm_per_person_calc` (own division), `accessible_park_sqm`, `accessible_park_sqm_per_person`, `meets_who_benchmark` (>= 9 m2/person). Rejects rows where the published ratio differs from green/population by more than 0.01. No `district_id` yet (needs the official district code list) |
+| `silver.green_area` | `district_name_th` | from `bronze.green_area`: `population`, `green_area_sqm`, `green_sqm_per_person` (published), `green_sqm_per_person_calc` (own division), `accessible_park_sqm`, `accessible_park_sqm_per_person`, `meets_who_benchmark` (>= 9 m2/person). Rejects rows where the published ratio differs from green/population by more than 0.01. Join `silver.district` by `district_name_th` for `district_id` |
+| `silver.park_accessible` | (`district_name_th`, `park_name`, `coordinates`) | `latitude`, `longitude`, `coord_status` (`ok`\|`unparsed`\|`outside_bangkok`), `size_sqm`, `size_class_radius`, `n_source_rows`, `first_source_row`. Repeated source rows merged (first kept); bad coordinates kept but flagged |
+| `silver.park_15min` | (`district_name_th`, `park_name`, `coordinates`) | same coordinate rules; `development_type`, `area_rai_ngan_wa`, `area_sqm`, `owner`, `n_source_rows`, `first_source_row` |
+| `silver.district` | `district_id` | `district_name_th`. The 50 official BMA district codes (`1001`–`1050`) from the traffic coverage file; 1:1 code ↔ name |
+| `silver.district_traffic_coverage` | (`report_month`, `district_id`) | `coverage_status` (`observed`\|`no_data`), `intersection_count`, `observation_count` (raw survey files, before cleaning) |
+| `silver.traffic_count` | (`district_id`, `intersection_key`, `road`, `time_band`) | `district_name_th`, `subdistrict_id`, `khwaeng_name_th`, `report_month`, `survey_date`, `intersection_id`, `intersection_name`, `time_label`, six class counts, `count_vehicles`, `road_total_reported`, `intersection_total_reported`, `latitude`, `longitude`, `area_status`, `coord_fix_confidence`, `source_row`. Cleaning rules from `Dense/clean/clean_t.ipynb`; latest survey per intersection; rebuilt (overwrite) only when the result changes. Equals `t_clean.csv` |
+| `silver.district_traffic_mean` | `district_id` | sums of the six classes and `count_vehicles`, `n_intersections`, per-intersection `*_mean`, `n_roads`, `count_vehicles_main_road`, `count_vehicles_per_road`. Equals `district_mean.csv` |
+| `silver.vehicle_emissions` | `record_id` | see notebook 03 |
 | `silver.detections` (T12) | `image_id` | `camera_id`, `ts`, `ts_source` (`ocr`\|`filename`), `district_id`, `subdistrict_id`, `n_car`, `n_motorcycle`, `n_bus`, `n_truck`, `n_total`, `lighting` (`day`\|`dusk`\|`night`), `is_valid` |
 
-Later silver tables: `green_area`, `candidate_sites` (T07), `population` (T09).
+Later silver tables: `candidate_sites` (T07). Population (T09) is `silver.green_area.population`: registered residents per district (Dept of Provincial Administration, via Rocket Media Lab). The analysis unit is the **district**, so no khwaeng-level population is needed.
 
 ## Gold (later tasks)
 
