@@ -240,8 +240,8 @@ def count_value(value):
     if isinstance(value, str):
         value = value.strip().replace(",", "")
         return int(value) if re.fullmatch(r"\d+", value) else None
-    if type(value) in (int, float) and math.isfinite(value) and value >= 0 and int(value) == value:
-        return int(value)
+    if type(value) in (int, float) and math.isfinite(value) and value >= 0:
+        return math.floor(value + 0.5)  # round half up; the BMA files sometimes hold decimals (e.g. 48047.7)
     return None
 
 
