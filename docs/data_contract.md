@@ -46,7 +46,7 @@ Scraped bronze tables (loaded by `lakehouse_notebooks/02_green_area_bronze_silve
 | `bronze.park_accessible` | 281 | `district, park_name, coordinates, size_sqm, size_class_radius` | same |
 | `bronze.park_15min` | 495 | `district, park_name, coordinates, development_type, area_rai_ngan_wa, area_sqm, owner` | same |
 
-Row guard: a row is new unless a row with identical content and the same occurrence number is already in bronze, so repeated rows in the source are kept (bronze keeps what was received). Known source issues for T07: 3 duplicate `(district, park_name, coordinates)` in `park_accessible` (one pair with conflicting sizes 1,050.80 vs 1000); 2 of 495 15-minute-park coordinates do not parse and 6 fall outside the Bangkok box. Green area is **district level only** (risk R5). Attribute the data to Rocket Media Lab and the BMA Environment Office wherever it is shown.
+Silver rule: silver is rebuilt from the **newest bronze version of every key** and written only when the result differs (a corrected re-scrape updates silver, nothing new = no snapshot). Row guard (bronze): a row is new unless a row with identical content and the same occurrence number is already in bronze, so repeated rows in the source are kept (bronze keeps what was received). Known source issues for T07: 3 duplicate `(district, park_name, coordinates)` in `park_accessible` (one pair with conflicting sizes 1,050.80 vs 1000); 2 of 495 15-minute-park coordinates do not parse and 6 fall outside the Bangkok box. Green area is **district level only** (risk R5). Attribute the data to Rocket Media Lab and the BMA Environment Office wherever it is shown.
 
 Emission-factor bronze tables `ecosticker_vehicles`, `bus_coach_factors`, `truck_emission_factors`: see `lakehouse_notebooks/03_COemit_bronze_silver_T23.ipynb`.
 
@@ -60,6 +60,8 @@ Traffic bronze tables (loaded by `lakehouse_notebooks/04_traffic_density_bronze_
 | `bronze.traffic_intersection_alias` | `Dense/clean/intersection_aliases.csv` (team-curated) | `alias, canonical, reason` |
 
 `Dense/clean/t_clean.csv` and `district_mean.csv` are silver-level reference outputs, not bronze: notebook 04 rebuilds them from bronze and asserts that silver matches them.
+
+CO2 vehicle classes: **car, van, truck, bus, motorbike, pickup** (silver `final_type` is Car, Van, Truck, Bus, Motorcycle, Pickup). `lakehouse_notebooks/05_co2_class_average_T13.ipynb` writes `scrape/CO2_Emission/clean/co2_emission_by_vehicle_class.csv` (one row per class, average g/km) from the raw CSVs and asserts that `silver.vehicle_emissions` has the same classes, record counts and statistics. Only `bus` is per **passenger**-km (`co2_basis`); the other five are per vehicle-km. Van is Eco Sticker body style `รถตู้` or the whole word `van` (not "Avant"); PPV passenger SUVs count as pickup.
 
 Still to come: `candidate_sites` (T05, vacant-land layer).
 
@@ -76,7 +78,7 @@ Still to come: `candidate_sites` (T05, vacant-land layer).
 | `silver.district_traffic_coverage` | (`report_month`, `district_id`) | `coverage_status` (`observed`\|`no_data`), `intersection_count`, `observation_count` (raw survey files, before cleaning) |
 | `silver.traffic_count` | (`district_id`, `intersection_key`, `road`, `time_band`) | `district_name_th`, `subdistrict_id`, `khwaeng_name_th`, `report_month`, `survey_date`, `intersection_id`, `intersection_name`, `time_label`, six class counts, `count_vehicles`, `road_total_reported`, `intersection_total_reported`, `latitude`, `longitude`, `area_status`, `coord_fix_confidence`, `source_row`. Cleaning rules from `Dense/clean/clean_t.ipynb`; latest survey per intersection; rebuilt (overwrite) only when the result changes. Equals `t_clean.csv` |
 | `silver.district_traffic_mean` | `district_id` | sums of the six classes and `count_vehicles`, `n_intersections`, per-intersection `*_mean`, `n_roads`, `count_vehicles_main_road`, `count_vehicles_per_road`. Equals `district_mean.csv` |
-| `silver.vehicle_emissions` | `record_id` | see notebook 03 |
+| `silver.vehicle_emissions` | `record_id` | `final_type` (Motorcycle, Car, Van, Pickup, **Bus** = bus and coach merged, Truck), `vehicle_type` (published wording), `brand`, `model`, `body_style`, `powertrain` (ICE/BEV/PHEV; trucks: diesel/diesel_b5/cng), `co2_g_km`, `co2_metric`, `co2_source`, `entity_name`, `drive_mode`, `source_dataset`, lineage columns, **`co2_basis`** (`per_vehicle_km` or `per_passenger_km`: only Bus rows are per passenger, **never multiply a vehicle count by them**), `loading_pct`, `co2_g_km_min`, `co2_g_km_max` (trucks: lowest and highest published scenario). Trucks: one record per configuration and fuel (24; plain and B5 diesel are separate), headline = normal driving at 50 % loading. Bus `record_id` is built from the published row, not the file hash |
 | `silver.detections` (T12) | `image_id` | `camera_id`, `ts`, `ts_source` (`ocr`\|`filename`), `district_id`, `subdistrict_id`, `n_car`, `n_motorcycle`, `n_bus`, `n_truck`, `n_total`, `lighting` (`day`\|`dusk`\|`night`), `is_valid` |
 
 Later silver tables: `candidate_sites` (T07). Population (T09) is `silver.green_area.population`: registered residents per district (Dept of Provincial Administration, via Rocket Media Lab). The analysis unit is the **district**, so no khwaeng-level population is needed.

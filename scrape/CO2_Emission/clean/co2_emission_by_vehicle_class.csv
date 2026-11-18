@@ -1,0 +1,7 @@
+﻿vehicle_class,n_records,avg_co2_g_km,median_co2_g_km,min_co2_g_km,max_co2_g_km,avg_co2_g_km_excl_bev,n_bev,co2_basis,co2_metric,unit,source,note
+car,1334,104.62,114.0,0.0,309.0,139.28,332,per_vehicle_km,CO2,g CO2 per vehicle-km,Thailand Eco Sticker (car.ecosticker.go.th),"Mean of Eco Sticker model ratings, not weighted by sales; battery-electric models count as 0 g/km at the tailpipe"
+van,2,224.0,224.0,224.0,224.0,224.0,0,per_vehicle_km,CO2,g CO2 per vehicle-km,Thailand Eco Sticker (car.ecosticker.go.th),Very few Eco Sticker vans (body style รถตู้): indicative only
+truck,24,918.74,770.8,285.23,1646.4,918.74,0,per_vehicle_km,CO2e,g CO2e per vehicle-km,"TGO Thai Carbon Label, topic 6 Truck Transportations (2026 update)","g CO2e per vehicle-km; mean of 24 configuration/fuel records (not fleet-weighted), each at normal driving and 50 % loaded; all published scenarios range 241-1,891 g/km"
+bus,13,91.15,89.0,28.0,170.0,91.15,0,per_passenger_km,CO2,g CO2 per passenger-km,"Carbon Independent, Emissions from bus travel (UK, 2006-2007)","Bus and coach merged. PER PASSENGER-km, fuel CO2 only, UK: NOT per vehicle, never multiply a bus count by it"
+motorbike,1057,82.44,79.0,0.0,207.0,83.31,11,per_vehicle_km,CO2,g CO2 per vehicle-km,Thailand Eco Sticker (motorcycle.ecosticker.go.th),"Mean of Eco Sticker motorcycle ratings, not weighted by sales"
+pickup,355,173.17,184.0,0.0,332.0,185.16,23,per_vehicle_km,CO2,g CO2 per vehicle-km,Thailand Eco Sticker (car.ecosticker.go.th),Mean of Eco Sticker pickup ratings; includes 67 PPV passenger SUVs built on a pickup chassis
