@@ -8,9 +8,9 @@ Usage  : python scrape_bkk_park.py                  # CSVs with the original Tha
          python scrape_bkk_park.py --english        # CSVs with English headers
          python scrape_bkk_park.py --out my_folder  # choose the output folder (default: ./output)
 
-Output : output/green_area_by_district.csv   50 rows   population, green area, green m2 per person, accessible-park area
-         output/accessible_parks.csv        281 rows   district, park name, coordinates, size, size class / radius
-         output/parks_15min.csv             495 rows   district, park name, coordinates, development type, area, owner
+Output : raw_output/green_area_by_district.csv   50 rows   population, green area, green m2 per person, accessible-park area
+         raw_output/accessible_parks.csv        281 rows   district, park name, coordinates, size, size class / radius
+         raw_output/parks_15min.csv             495 rows   district, park name, coordinates, development type, area, owner
 
 The data is a "published to the web" Google Sheet embedded on the data page. This script
 finds the sheet on the page, reads its tab list, and downloads each tab as CSV.
@@ -66,7 +66,7 @@ def get(url: str, attempts: int = 5) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--out", default=str(Path(__file__).parent / "output"), help="output folder")
+    ap.add_argument("--out", default=str(Path(__file__).parent / "raw_output"), help="output folder")
     ap.add_argument("--english", action="store_true", help="write English column names instead of the Thai headers")
     args = ap.parse_args()
     out = Path(args.out)

@@ -15,7 +15,7 @@ All pipeline code is in **Jupyter notebooks**, so you can watch the data and the
 
 Table specs and keys: [`docs/data_contract.md`](docs/data_contract.md).
 
-**Just want the green-area data as CSV?** Run `python scrape/Green_Area/Park_Green_Area/scrape_bkk_park.py` (standard library only, no setup). It writes three CSV files to `scrape/Green_Area/Park_Green_Area/output/`. Add `--english` for English column names. Source: Rocket Media Lab "Bangkok parks 2025", CC BY 4.0.
+**Just want the green-area data as CSV?** Run `python scrape/Green_Area/Park_Green_Area/scrape_bkk_park.py` (standard library only, no setup). It writes three CSV files to `scrape/Green_Area/Park_Green_Area/raw_output/`. Add `--english` for English column names. Source: Rocket Media Lab "Bangkok parks 2025", CC BY 4.0.
 
 **Shared cloud lake (optional):** by default each person has a private local lake. To share one lake across the team (Supabase Postgres + Cloudflare R2), follow [`docs/cloud_lakehouse_setup.md`](docs/cloud_lakehouse_setup.md) and set `LAKE_MODE=cloud` in `.env` (template: `.env.example`).
 
@@ -169,10 +169,10 @@ dsde/
 │   ├── 03_COemit_bronze_silver_T23.ipynb
 │   ├── 04_traffic_density_bronze_silver_T10.ipynb
 │   └── 05_co2_class_average_T13.ipynb
-├── scrape/Green_Area/Park_Green_Area/        (scrape_bkk_park.py + output/ CSVs, source for notebook 02)
-├── scrape/Traffic_Density/Dense/             (BMA intersection counts scraper + output/t.csv, district_coverage.csv; clean/ = the team's silver reference files and fix lists, source for notebook 04)
-├── scrape/CO2_Emission/TGO_Truck_EF/ (parse_tgo_truck_ef.py + output/truck_emission_factors.csv; TGO truck emission factors, 188 items; reads a hand-downloaded PDF kept in git-ignored input/)
-├── scrape/CO2_Emission/Carbon_Independent_Bus/ (scrape_carbon_independent_bus.py + output/ CSVs; UK per-passenger bus and coach CO2 factors from carbonindependent.org, cached page in git-ignored cache/)
+├── scrape/Green_Area/Park_Green_Area/        (scrape_bkk_park.py + raw_output/ CSVs, source for notebook 02)
+├── scrape/Traffic_Density/Dense/             (BMA intersection counts scraper + raw_output/t.csv, district_coverage.csv; clean/ = the team's silver reference files and fix lists, source for notebook 04)
+├── scrape/CO2_Emission/TGO_Truck_EF/ (parse_tgo_truck_ef.py + raw_output/truck_emission_factors.csv; TGO truck emission factors, 188 items; reads a hand-downloaded PDF kept in git-ignored input/)
+├── scrape/CO2_Emission/Carbon_Independent_Bus/ (scrape_carbon_independent_bus.py + raw_output/ CSVs; UK per-passenger bus and coach CO2 factors from carbonindependent.org, cached page in git-ignored cache/)
 ├── dataprep/
 │   ├── README.md
 │   ├── assign_district.py          (camera → Bangkok district, cleans English location)

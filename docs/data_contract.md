@@ -54,7 +54,7 @@ Traffic bronze tables (loaded by `lakehouse_notebooks/04_traffic_density_bronze_
 
 | Table | Source file | Source columns (text) |
 |---|---|---|
-| `bronze.traffic_count` | `Dense/output/t.csv` | `report_month, district, district_code, khwaeng, khwaeng_code, survey_date, intersection_id, intersection, road, time_band, time_label, passenger_cars, vans_pickups, large_buses, small_buses, trucks, three_wheelers, count_vehicles, road_total_reported, intersection_total_reported, latitude, longitude, area_status, near_boundary_within_20m, source_row` |
+| `bronze.traffic_count` | `Dense/raw_output/t.csv` | `report_month, district, district_code, khwaeng, khwaeng_code, survey_date, intersection_id, intersection, road, time_band, time_label, passenger_cars, vans_pickups, large_buses, small_buses, trucks, three_wheelers, count_vehicles, road_total_reported, intersection_total_reported, latitude, longitude, area_status, near_boundary_within_20m, source_row` |
 | `bronze.traffic_coverage` | `Dense/district_coverage.csv` | `report_month, district, district_code, coverage_status, intersection_count, observation_count` |
 | `bronze.traffic_coord_fix` | `Dense/clean/coord_fixes.csv` (team-curated) | `report_month, intersection_id, intersection, latitude, longitude, district_code, district, khwaeng_code, khwaeng, outside_boundary_m, coord_source, confidence` |
 | `bronze.traffic_intersection_alias` | `Dense/clean/intersection_aliases.csv` (team-curated) | `alias, canonical, reason` |
