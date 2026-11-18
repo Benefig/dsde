@@ -12,6 +12,7 @@ All pipeline code is in **Jupyter notebooks**, so you can watch the data and the
 | `lakehouse_notebooks/03_COemit_bronze_silver_T23.ipynb` | T23 | Loads the three CO2 emission-factor CSVs (Eco Sticker, Carbon Independent bus/coach, TGO trucks) into bronze and combines them in `silver.vehicle_emissions` |
 | `lakehouse_notebooks/04_traffic_density_bronze_silver_T10.ipynb` | T10 | Loads the BMA intersection counts and coverage into bronze; silver: cleaned counts (latest survey per intersection), district means, coverage per month, and the 50 official district codes (`silver.district`) |
 | `lakehouse_notebooks/05_co2_class_average_T13.ipynb` | T13 | Turns the three CO2 raw CSVs into one CSV of average CO2 per vehicle class (car, van, truck, bus, motorbike, pickup) and checks that `silver.vehicle_emissions` has the same classes and numbers |
+| `lakehouse_notebooks/06_gold_co2_by_vehicle_class_T13.ipynb` | T13 | First gold table: `gold.co2_by_vehicle_class`, the average CO2 per km of car, van, truck, bus, motorbike and pickup, built from `silver.vehicle_emissions` and checked against an independent recomputation and the CSV of notebook 05 |
 
 Table specs and keys: [`docs/data_contract.md`](docs/data_contract.md).
 
@@ -98,7 +99,7 @@ python -c "from pathlib import Path; p=Path('data'); print(len(list(p.glob('cctv
 jupyter lab
 ```
 
-Open the notebooks in `lakehouse_notebooks/`, choose the kernel **Python (dsde .venv)**, and run **in order: 00, 01, then 02, 03, 04 and 05** (02–04 load the scraped CSVs under `scrape/`: 02 green area and parks, 03 CO2 emission factors, 04 BMA traffic counts and the 50 district codes). Run each cell top to bottom.
+Open the notebooks in `lakehouse_notebooks/`, choose the kernel **Python (dsde .venv)**, and run **in order: 00, 01, then 02, 03, 04, 05 and 06** (02–04 load the scraped CSVs under `scrape/`: 02 green area and parks, 03 CO2 emission factors, 04 BMA traffic counts and the 50 district codes). Run each cell top to bottom.
 
 - In 01, step 3 hashes ~61k images (about 1 minute) and shows a progress bar.
 - `flow()` prints the row count of every table. Run it after any step to see the data move bronze → silver.
@@ -168,7 +169,8 @@ dsde/
 │   ├── 02_green_area_bronze_silver_T05.ipynb
 │   ├── 03_COemit_bronze_silver_T23.ipynb
 │   ├── 04_traffic_density_bronze_silver_T10.ipynb
-│   └── 05_co2_class_average_T13.ipynb
+│   ├── 05_co2_class_average_T13.ipynb
+│   └── 06_gold_co2_by_vehicle_class_T13.ipynb
 ├── scrape/Green_Area/Park_Green_Area/        (scrape_bkk_park.py + raw_output/ CSVs, source for notebook 02)
 ├── scrape/Traffic_Density/Dense/             (BMA intersection counts scraper + raw_output/t.csv, district_coverage.csv; clean/ = the team's silver reference files and fix lists, source for notebook 04)
 ├── scrape/CO2_Emission/TGO_Truck_EF/ (parse_tgo_truck_ef.py + raw_output/truck_emission_factors.csv; TGO truck emission factors, 188 items; reads a hand-downloaded PDF kept in git-ignored input/)
