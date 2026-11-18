@@ -3,12 +3,12 @@
 Source : https://www.carbonindependent.org/20.html   (robots.txt: 404 = no restrictions; checked 2026-11-16)
 Needs  : standard library only.
 
-    python scrape_carbon_independent_bus.py            # fetch once (cached in cache/), parse, write output/
+    python scrape_carbon_independent_bus.py            # fetch once (cached in cache/), parse, write raw_output/
     python scrape_carbon_independent_bus.py --refresh  # ignore the cache and fetch again
 
-Output : output/bus_coach_factors.csv   mode, g_per_km, g_per_mile, g_per_km_converted, g_per_mile_converted,
+Output : raw_output/bus_coach_factors.csv   mode, g_per_km, g_per_mile, g_per_km_converted, g_per_mile_converted,
                                         source, source_ref, notes
-         output/references.csv          ref, text
+         raw_output/references.csv          ref, text
          "converted" = the page shows the value in italics, i.e. calculated from the other unit by the site.
 
 Caveats for use in this project: figures are UK, per PASSENGER (g CO2 per passenger-km), CO2 from fuel only, and the
@@ -95,7 +95,7 @@ class Tables(HTMLParser):
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--refresh", action="store_true", help="ignore the cached page")
-    ap.add_argument("--out", default=str(HERE / "output"))
+    ap.add_argument("--out", default=str(HERE / "raw_output"))
     args = ap.parse_args()
 
     html = fetch(args.refresh)

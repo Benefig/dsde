@@ -54,7 +54,7 @@ Traffic bronze tables (loaded by `lakehouse_notebooks/04_traffic_density_bronze_
 
 | Table | Source file | Source columns (text) |
 |---|---|---|
-| `bronze.traffic_count` | `Dense/output/t.csv` | `report_month, district, district_code, khwaeng, khwaeng_code, survey_date, intersection_id, intersection, road, time_band, time_label, passenger_cars, vans_pickups, large_buses, small_buses, trucks, three_wheelers, count_vehicles, road_total_reported, intersection_total_reported, latitude, longitude, area_status, near_boundary_within_20m, source_row` |
+| `bronze.traffic_count` | `Dense/raw_output/t.csv` | `report_month, district, district_code, khwaeng, khwaeng_code, survey_date, intersection_id, intersection, road, time_band, time_label, passenger_cars, vans_pickups, large_buses, small_buses, trucks, three_wheelers, count_vehicles, road_total_reported, intersection_total_reported, latitude, longitude, area_status, near_boundary_within_20m, source_row` |
 | `bronze.traffic_coverage` | `Dense/district_coverage.csv` | `report_month, district, district_code, coverage_status, intersection_count, observation_count` |
 | `bronze.traffic_coord_fix` | `Dense/clean/coord_fixes.csv` (team-curated) | `report_month, intersection_id, intersection, latitude, longitude, district_code, district, khwaeng_code, khwaeng, outside_boundary_m, coord_source, confidence` |
 | `bronze.traffic_intersection_alias` | `Dense/clean/intersection_aliases.csv` (team-curated) | `alias, canonical, reason` |
@@ -83,9 +83,15 @@ Still to come: `candidate_sites` (T05, vacant-land layer).
 
 Later silver tables: `candidate_sites` (T07). Population (T09) is `silver.green_area.population`: registered residents per district (Dept of Provincial Administration, via Rocket Media Lab). The analysis unit is the **district**, so no khwaeng-level population is needed.
 
-## Gold (later tasks)
+## Gold
 
-`green_ratio` (district and subdistrict), `candidate_sites`, `vehicle_emission` (camera/district/hour), `district_tier` (+ Top 10).
+Built from silver only, rebuilt when the result differs (no change, no snapshot).
+
+| Table | Key | Columns and rules |
+|---|---|---|
+| `gold.co2_by_vehicle_class` (notebook 06) | `vehicle_class` (`car`, `van`, `truck`, `bus`, `motorbike`, `pickup`) | `n_records`, `avg_co2_g_km`, `median_co2_g_km`, `min_co2_g_km`, `max_co2_g_km`, `avg_co2_g_km_excl_bev`, `n_bev`, `co2_basis` (`per_vehicle_km`; **bus is `per_passenger_km`**), `co2_metric` (`CO2`, trucks `CO2e`), `unit`, `source`, `note`. From `silver.vehicle_emissions` (`Motorcycle` becomes `motorbike`). Equals `scrape/CO2_Emission/clean/co2_emission_by_vehicle_class.csv` |
+
+Later gold tables: `green_ratio` (district and subdistrict), `candidate_sites`, `vehicle_emission` (camera/district/hour; multiplies counts by `gold.co2_by_vehicle_class`, never uses the bus value for a vehicle count), `district_tier` (+ Top 10).
 
 ## Rules
 
