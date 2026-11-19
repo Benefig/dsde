@@ -14,6 +14,7 @@ All pipeline code is in **Jupyter notebooks**, so you can watch the data and the
 | `lakehouse_notebooks/co2_emission/05_co2_class_average_T13.ipynb` | T13 | Turns the three CO2 raw CSVs into one CSV of average CO2 per vehicle class (car, van, truck, bus, motorbike, pickup) and checks that `silver.vehicle_emissions` has the same classes and numbers |
 | `lakehouse_notebooks/gold/06_gold_co2_by_vehicle_class_T13.ipynb` | T13 | First gold table: `gold.co2_by_vehicle_class`, the average CO2 per km of car, van, truck, bus, motorbike and pickup, built from `silver.vehicle_emissions` and checked against an independent recomputation and the CSV of notebook 05 |
 | `lakehouse_notebooks/cctv/07_cctv_vehicle_counts_motorcycle_estimate_T12.ipynb` | T12 | Loads the YOLO counts of `predictions/yolo_vehicle_counts.csv` (dummy data until the model owner uploads theirs) into bronze, silver per image, and gold `district_motorcycle_estimate` (motorcycles missing from the BMA counts, estimated per district) |
+| `lakehouse_notebooks/traffic/10_registered_vehicle_mix_check_T10.ipynb` | T10 | Loads the scraped DLT registered-vehicle table (Bangkok) into bronze and silver and builds `gold.vehicle_mix_check`: motorcycles, vans + pickups, buses and trucks per car, DLT fleet vs the CCTV model (plausibility check of the predictions) |
 | `lakehouse_notebooks/geo/08_district_area_bronze_silver_T05.ipynb` | T05 | Loads the scraped district areas (km²) into bronze and `silver.district_area` |
 | `lakehouse_notebooks/gold/09_gold_carbon_balance_tiers_T13.ipynb` | T13 | Gold, district is the key: `district_vehicle_emission` (t CO2/yr per vehicle class), `district_carbon_balance` (emission, sequestration, net, intensity, Tier 1-4, Top 10, planting need) and `model_parameter` (assumptions and thresholds) |
 
@@ -104,7 +105,7 @@ python -c "from pathlib import Path; p=Path('data'); print(len(list(p.glob('cctv
 jupyter lab
 ```
 
-Open the notebooks in `lakehouse_notebooks/`, choose the kernel **Python (dsde .venv)**, and run **in number order: 00, 01, then 02, 03, 04, 05, 06, 07, 08 and 09** (02–04 and 08 load the scraped CSVs under `scrape/`: 02 green area and parks, 03 CO2 emission factors, 04 BMA traffic counts and the 50 district codes, 08 district areas; 07 loads the model predictions; 06 and 09 are gold). Run each cell top to bottom.
+Open the notebooks in `lakehouse_notebooks/`, choose the kernel **Python (dsde .venv)**, and run **in number order: 00, 01, then 02 to 10** (02–04 and 08 load the scraped CSVs under `scrape/`: 02 green area and parks, 03 CO2 emission factors, 04 BMA traffic counts and the 50 district codes, 08 district areas; 07 loads the model predictions; 06 and 09 are gold). Run each cell top to bottom.
 
 - In 01, step 3 hashes ~61k images (about 1 minute) and shows a progress bar.
 - `flow()` prints the row count of every table. Run it after any step to see the data move bronze → silver.
@@ -174,10 +175,11 @@ dsde/
 │   ├── cctv/          01_bronze_silver_ingest_T03, 07_cctv_vehicle_counts_motorcycle_estimate_T12
 │   ├── green_area/    02_green_area_bronze_silver_T05
 │   ├── co2_emission/  03_COemit_bronze_silver_T23, 05_co2_class_average_T13
-│   ├── traffic/       04_traffic_density_bronze_silver_T10
+│   ├── traffic/       04_traffic_density_bronze_silver_T10, 10_registered_vehicle_mix_check_T10
 │   ├── geo/           08_district_area_bronze_silver_T05
 │   └── gold/          06_gold_co2_by_vehicle_class_T13, 09_gold_carbon_balance_tiers_T13
 ├── predictions/       (yolo_vehicle_counts.csv: drop-in slot for the model output, README = column contract)
+├── scrape/Vehicle_Registration/DLT_Registered/ (scrape_dlt_registered.py + raw_output/dlt_registered_vehicles.csv; DLT registered vehicles by type, source for notebook 10)
 ├── scrape/Geo/District_Area/               (scrape_district_area.py + raw_output/district_area.csv, source for notebook 08)
 ├── scrape/Green_Area/Park_Green_Area/        (scrape_bkk_park.py + raw_output/ CSVs, source for notebook 02)
 ├── scrape/Traffic_Density/Dense/             (BMA intersection counts scraper + raw_output/t.csv, district_coverage.csv; clean/ = the team's silver reference files and fix lists, source for notebook 04)

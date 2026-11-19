@@ -15,7 +15,8 @@ lakehouse_notebooks/
 │   ├── 03_COemit_bronze_silver_T23               Eco Sticker + bus/coach + TGO trucks → silver.vehicle_emissions
 │   └── 05_co2_class_average_T13                  raw CSVs → one CSV of average CO2 per vehicle class (cross-check of 06)
 ├── traffic/        BMA intersection counts
-│   └── 04_traffic_density_bronze_silver_T10      counts, coverage, the 50 district codes
+│   ├── 04_traffic_density_bronze_silver_T10      counts, coverage, the 50 district codes
+│   └── 10_registered_vehicle_mix_check_T10       DLT registered vehicles (Bangkok) vs CCTV vehicle mix → gold.vehicle_mix_check
 ├── geo/            geography
 │   └── 08_district_area_bronze_silver_T05        district area (km2)
 └── gold/           analysis-ready tables, built from silver and other gold only
@@ -32,6 +33,7 @@ lakehouse_notebooks/
 | `co2_emission/05` | `co2_emission/03` (checks silver against raw) |
 | `gold/06` | `co2_emission/03` |
 | `cctv/07` | `cctv/01` (image manifest), `traffic/04` (districts, BMA counts), `predictions/yolo_vehicle_counts.csv` |
+| `traffic/10` | `traffic/04` (district codes), `cctv/07` (CCTV counts), the DLT CSV from `scrape/Vehicle_Registration/` |
 | `gold/09` | `gold/06`, `cctv/07`, `traffic/04`, `green_area/02`, `geo/08` |
 
 ## Rules
