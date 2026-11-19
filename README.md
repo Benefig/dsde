@@ -6,13 +6,19 @@ All pipeline code is in **Jupyter notebooks**, so you can watch the data and the
 
 | Notebook | Task | What it does |
 |---|---|---|
-| `lakehouse_notebooks/00_lake_setup_T02.ipynb` | T02 | Creates the lake, the contract tables, and runs a pyducklake smoke test |
-| `lakehouse_notebooks/01_bronze_silver_ingest_T03.ipynb` | T03 | Loads `cctv_info.csv` and ~61k images into bronze, transforms to silver, runs data-quality checks |
-| `lakehouse_notebooks/02_green_area_bronze_silver_T05.ipynb` | T05 | Loads the three scraped park / green-area CSVs into bronze and transforms all three to silver (district green area, accessible parks, 15-minute parks; needs the CSVs from `scrape/Green_Area/Park_Green_Area/`) |
-| `lakehouse_notebooks/03_COemit_bronze_silver_T23.ipynb` | T23 | Loads the three CO2 emission-factor CSVs (Eco Sticker, Carbon Independent bus/coach, TGO trucks) into bronze and combines them in `silver.vehicle_emissions` |
-| `lakehouse_notebooks/04_traffic_density_bronze_silver_T10.ipynb` | T10 | Loads the BMA intersection counts and coverage into bronze; silver: cleaned counts (latest survey per intersection), district means, coverage per month, and the 50 official district codes (`silver.district`) |
-| `lakehouse_notebooks/05_co2_class_average_T13.ipynb` | T13 | Turns the three CO2 raw CSVs into one CSV of average CO2 per vehicle class (car, van, truck, bus, motorbike, pickup) and checks that `silver.vehicle_emissions` has the same classes and numbers |
-| `lakehouse_notebooks/06_gold_co2_by_vehicle_class_T13.ipynb` | T13 | First gold table: `gold.co2_by_vehicle_class`, the average CO2 per km of car, van, truck, bus, motorbike and pickup, built from `silver.vehicle_emissions` and checked against an independent recomputation and the CSV of notebook 05 |
+| `lakehouse_notebooks/setup/00_lake_setup_T02.ipynb` | T02 | Creates the lake, the contract tables, and runs a pyducklake smoke test |
+| `lakehouse_notebooks/cctv/01_bronze_silver_ingest_T03.ipynb` | T03 | Loads `cctv_info.csv` and ~61k images into bronze, transforms to silver, runs data-quality checks |
+| `lakehouse_notebooks/green_area/02_green_area_bronze_silver_T05.ipynb` | T05 | Loads the three scraped park / green-area CSVs into bronze and transforms all three to silver (district green area, accessible parks, 15-minute parks; needs the CSVs from `scrape/Green_Area/Park_Green_Area/`) |
+| `lakehouse_notebooks/co2_emission/03_COemit_bronze_silver_T23.ipynb` | T23 | Loads the three CO2 emission-factor CSVs (Eco Sticker, Carbon Independent bus/coach, TGO trucks) into bronze and combines them in `silver.vehicle_emissions` |
+| `lakehouse_notebooks/traffic/04_traffic_density_bronze_silver_T10.ipynb` | T10 | Loads the BMA intersection counts and coverage into bronze; silver: cleaned counts (latest survey per intersection), district means, coverage per month, and the 50 official district codes (`silver.district`) |
+| `lakehouse_notebooks/co2_emission/05_co2_class_average_T13.ipynb` | T13 | Turns the three CO2 raw CSVs into one CSV of average CO2 per vehicle class (car, van, truck, bus, motorbike, pickup) and checks that `silver.vehicle_emissions` has the same classes and numbers |
+| `lakehouse_notebooks/gold/06_gold_co2_by_vehicle_class_T13.ipynb` | T13 | First gold table: `gold.co2_by_vehicle_class`, the average CO2 per km of car, van, truck, bus, motorbike and pickup, built from `silver.vehicle_emissions` and checked against an independent recomputation and the CSV of notebook 05 |
+| `lakehouse_notebooks/cctv/07_cctv_vehicle_counts_motorcycle_estimate_T12.ipynb` | T12 | Loads the YOLO counts of `predictions/yolo_vehicle_counts.csv` (dummy data until the model owner uploads theirs) into bronze, silver per image, and gold `district_motorcycle_estimate` (motorcycles missing from the BMA counts, estimated per district) |
+| `lakehouse_notebooks/traffic/10_registered_vehicle_mix_check_T10.ipynb` | T10 | Loads the scraped DLT registered-vehicle table (Bangkok) into bronze and silver and builds `gold.vehicle_mix_check`: motorcycles, vans + pickups, buses and trucks per car, DLT fleet vs the CCTV model (plausibility check of the predictions) |
+| `lakehouse_notebooks/geo/08_district_area_bronze_silver_T05.ipynb` | T05 | Loads the scraped district areas (km²) into bronze and `silver.district_area` |
+| `lakehouse_notebooks/gold/09_gold_carbon_balance_tiers_T13.ipynb` | T13 | Gold, district is the key: `district_vehicle_emission` (t CO2/yr per vehicle class), `district_carbon_balance` (emission, sequestration, net, intensity, Tier 1-4, Top 10, planting need) and `model_parameter` (assumptions and thresholds) |
+
+Notebooks sit in a folder named after their **data domain** (see [`lakehouse_notebooks/README.md`](lakehouse_notebooks/README.md)); the number in the file name is the run order.
 
 Table specs and keys: [`docs/data_contract.md`](docs/data_contract.md).
 
@@ -99,7 +105,7 @@ python -c "from pathlib import Path; p=Path('data'); print(len(list(p.glob('cctv
 jupyter lab
 ```
 
-Open the notebooks in `lakehouse_notebooks/`, choose the kernel **Python (dsde .venv)**, and run **in order: 00, 01, then 02, 03, 04, 05 and 06** (02–04 load the scraped CSVs under `scrape/`: 02 green area and parks, 03 CO2 emission factors, 04 BMA traffic counts and the 50 district codes). Run each cell top to bottom.
+Open the notebooks in `lakehouse_notebooks/`, choose the kernel **Python (dsde .venv)**, and run **in number order: 00, 01, then 02 to 10** (02–04 and 08 load the scraped CSVs under `scrape/`: 02 green area and parks, 03 CO2 emission factors, 04 BMA traffic counts and the 50 district codes, 08 district areas; 07 loads the model predictions; 06 and 09 are gold). Run each cell top to bottom.
 
 - In 01, step 3 hashes ~61k images (about 1 minute) and shows a progress bar.
 - `flow()` prints the row count of every table. Run it after any step to see the data move bronze → silver.
@@ -107,8 +113,8 @@ Open the notebooks in `lakehouse_notebooks/`, choose the kernel **Python (dsde .
 ### 3.2 From the command line
 
 ```bash
-python -m jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.kernel_name=dsde lakehouse_notebooks/00_lake_setup_T02.ipynb
-python -m jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.kernel_name=dsde --ExecutePreprocessor.timeout=1800 lakehouse_notebooks/01_bronze_silver_ingest_T03.ipynb
+python -m jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.kernel_name=dsde lakehouse_notebooks/setup/00_lake_setup_T02.ipynb
+python -m jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.kernel_name=dsde --ExecutePreprocessor.timeout=1800 lakehouse_notebooks/cctv/01_bronze_silver_ingest_T03.ipynb
 ```
 
 ### 3.3 Expected result
@@ -148,7 +154,7 @@ Also expected in notebook 01: every camera's image count matches the CSV (0 mism
 
 ## 6. Team conventions
 
-- New pipeline steps go in a **new numbered notebook** (next free number, task id in the name, e.g. `03_...ipynb`). No standalone `.py` pipeline scripts.
+- New pipeline steps go in a **new numbered notebook** (next free number, task id in the name, e.g. `10_...ipynb`) inside the folder of its data domain (`cctv/`, `green_area/`, `co2_emission/`, `traffic/`, `geo/`, `gold/`; `setup/` for the lake itself). No standalone `.py` pipeline scripts.
 - Exception: data prep that runs outside the lake (for example, adding districts to the camera list) can be a script in `dataprep/`, with a short README there. See [`dataprep/README.md`](dataprep/README.md).
 - Follow the pattern: setup cell, numbered steps, `flow()` after each stage, idempotent re-runs, a summary cell.
 - Save notebooks **with outputs** (execute before you commit). Keep tqdm progress bars out of long outputs where you can.
@@ -164,13 +170,17 @@ dsde/
 ├── requirements.txt
 ├── docs/data_contract.md
 ├── lakehouse_notebooks/
-│   ├── 00_lake_setup_T02.ipynb
-│   ├── 01_bronze_silver_ingest_T03.ipynb
-│   ├── 02_green_area_bronze_silver_T05.ipynb
-│   ├── 03_COemit_bronze_silver_T23.ipynb
-│   ├── 04_traffic_density_bronze_silver_T10.ipynb
-│   ├── 05_co2_class_average_T13.ipynb
-│   └── 06_gold_co2_by_vehicle_class_T13.ipynb
+│   ├── README.md                    (what is in each folder, run order, dependencies)
+│   ├── setup/         00_lake_setup_T02
+│   ├── cctv/          01_bronze_silver_ingest_T03, 07_cctv_vehicle_counts_motorcycle_estimate_T12
+│   ├── green_area/    02_green_area_bronze_silver_T05
+│   ├── co2_emission/  03_COemit_bronze_silver_T23, 05_co2_class_average_T13
+│   ├── traffic/       04_traffic_density_bronze_silver_T10, 10_registered_vehicle_mix_check_T10
+│   ├── geo/           08_district_area_bronze_silver_T05
+│   └── gold/          06_gold_co2_by_vehicle_class_T13, 09_gold_carbon_balance_tiers_T13
+├── predictions/       (yolo_vehicle_counts.csv: drop-in slot for the model output, README = column contract)
+├── scrape/Vehicle_Registration/DLT_Registered/ (scrape_dlt_registered.py + raw_output/dlt_registered_vehicles.csv; DLT registered vehicles by type, source for notebook 10)
+├── scrape/Geo/District_Area/               (scrape_district_area.py + raw_output/district_area.csv, source for notebook 08)
 ├── scrape/Green_Area/Park_Green_Area/        (scrape_bkk_park.py + raw_output/ CSVs, source for notebook 02)
 ├── scrape/Traffic_Density/Dense/             (BMA intersection counts scraper + raw_output/t.csv, district_coverage.csv; clean/ = the team's silver reference files and fix lists, source for notebook 04)
 ├── scrape/CO2_Emission/TGO_Truck_EF/ (parse_tgo_truck_ef.py + raw_output/truck_emission_factors.csv; TGO truck emission factors, 188 items; reads a hand-downloaded PDF kept in git-ignored input/)
