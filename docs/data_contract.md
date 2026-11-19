@@ -1,6 +1,6 @@
 # Data contract and lake layout (T02)
 
-Owner: DE1 + DS1. Any schema change is edited here first, then in `lakehouse_notebooks/00_lake_setup_T02.ipynb`.
+Owner: DE1 + DS1. Any schema change is edited here first, then in `lakehouse_notebooks/setup/00_lake_setup_T02.ipynb`.
 Pattern reference: `step0_pyducklake_primer.ipynb` and `tutorial.ipynb` (bronze = raw text + ingest metadata, silver = typed and validated).
 
 ## Lake
@@ -38,7 +38,7 @@ Every source column is `STRING` and nullable. Four ingest-metadata columns are a
 | `bronze.camera_info` | `camera_id, location, location_detail, location_en, location_detail_en, latitude, longitude, ip_address, image_count` | same file hash → skip file; known `camera_id` → skip row |
 | `bronze.image_manifest` | `file_name, rel_path, size_bytes, width, height, is_readable` | known `rel_path` → not hashed or inserted again |
 
-Scraped bronze tables (loaded by `lakehouse_notebooks/02_green_area_bronze_silver_T05.ipynb` from the CSVs written by `scrape/Green_Area/Park_Green_Area/scrape_bkk_park.py`; source: Rocket Media Lab "Bangkok parks 2025", CC BY 4.0, from the BMA Environment Office). Same four ingest columns plus `source_url`:
+Scraped bronze tables (loaded by `lakehouse_notebooks/green_area/02_green_area_bronze_silver_T05.ipynb` from the CSVs written by `scrape/Green_Area/Park_Green_Area/scrape_bkk_park.py`; source: Rocket Media Lab "Bangkok parks 2025", CC BY 4.0, from the BMA Environment Office). Same four ingest columns plus `source_url`:
 
 | Table | Rows | Source columns (text) | Guard |
 |---|---|---|---|
@@ -48,9 +48,9 @@ Scraped bronze tables (loaded by `lakehouse_notebooks/02_green_area_bronze_silve
 
 Silver rule: silver is rebuilt from the **newest bronze version of every key** and written only when the result differs (a corrected re-scrape updates silver, nothing new = no snapshot). Row guard (bronze): a row is new unless a row with identical content and the same occurrence number is already in bronze, so repeated rows in the source are kept (bronze keeps what was received). Known source issues for T07: 3 duplicate `(district, park_name, coordinates)` in `park_accessible` (one pair with conflicting sizes 1,050.80 vs 1000); 2 of 495 15-minute-park coordinates do not parse and 6 fall outside the Bangkok box. Green area is **district level only** (risk R5). Attribute the data to Rocket Media Lab and the BMA Environment Office wherever it is shown.
 
-Emission-factor bronze tables `ecosticker_vehicles`, `bus_coach_factors`, `truck_emission_factors`: see `lakehouse_notebooks/03_COemit_bronze_silver_T23.ipynb`.
+Emission-factor bronze tables `ecosticker_vehicles`, `bus_coach_factors`, `truck_emission_factors`: see `lakehouse_notebooks/co2_emission/03_COemit_bronze_silver_T23.ipynb`.
 
-Traffic bronze tables (loaded by `lakehouse_notebooks/04_traffic_density_bronze_silver_T10.ipynb`; source: BMA Traffic and Transport Dept monthly intersection counts, scraped by `scrape/Traffic_Density/Dense/scrape_bangkok_vehicle_counts.py`). Same ingest columns plus `source_url`:
+Traffic bronze tables (loaded by `lakehouse_notebooks/traffic/04_traffic_density_bronze_silver_T10.ipynb`; source: BMA Traffic and Transport Dept monthly intersection counts, scraped by `scrape/Traffic_Density/Dense/scrape_bangkok_vehicle_counts.py`). Same ingest columns plus `source_url`:
 
 | Table | Source file | Source columns (text) |
 |---|---|---|
@@ -61,7 +61,14 @@ Traffic bronze tables (loaded by `lakehouse_notebooks/04_traffic_density_bronze_
 
 `Dense/clean/t_clean.csv` and `district_mean.csv` are silver-level reference outputs, not bronze: notebook 04 rebuilds them from bronze and asserts that silver matches them.
 
-CO2 vehicle classes: **car, van, truck, bus, motorbike, pickup** (silver `final_type` is Car, Van, Truck, Bus, Motorcycle, Pickup). `lakehouse_notebooks/05_co2_class_average_T13.ipynb` writes `scrape/CO2_Emission/clean/co2_emission_by_vehicle_class.csv` (one row per class, average g/km) from the raw CSVs and asserts that `silver.vehicle_emissions` has the same classes, record counts and statistics. Only `bus` is per **passenger**-km (`co2_basis`); the other five are per vehicle-km. Van is Eco Sticker body style `รถตู้` or the whole word `van` (not "Avant"); PPV passenger SUVs count as pickup.
+CO2 vehicle classes: **car, van, truck, bus, motorbike, pickup** (silver `final_type` is Car, Van, Truck, Bus, Motorcycle, Pickup). `lakehouse_notebooks/co2_emission/05_co2_class_average_T13.ipynb` writes `scrape/CO2_Emission/clean/co2_emission_by_vehicle_class.csv` (one row per class, average g/km) from the raw CSVs and asserts that `silver.vehicle_emissions` has the same classes, record counts and statistics. Only `bus` is per **passenger**-km (`co2_basis`); the other five are per vehicle-km. Van is Eco Sticker body style `รถตู้` or the whole word `van` (not "Avant"); PPV passenger SUVs count as pickup.
+
+Prediction and area bronze tables (same four ingest columns plus `source_url` for the first):
+
+| Table | Source file | Source columns (text) |
+|---|---|---|
+| `bronze.cctv_vehicle_count` (`lakehouse_notebooks/cctv/07_...`) | `predictions/yolo_vehicle_counts.csv` (YOLOv8n `best.pt` output; **drop-in slot**, column contract in `predictions/README.md`) | `camera_id, ts_text (CSV `timestamp`), motorcycle, car, pickup, van, bus, truck, total, filename` |
+| `bronze.district_area` (`lakehouse_notebooks/geo/08_...`) | `scrape/Geo/District_Area/raw_output/district_area.csv` (Thai Wikipedia, DOPA population and density 2565) | `district_name_th, population_2565, density_2565_per_km2, area_km2, source_url` |
 
 Still to come: `candidate_sites` (T05, vacant-land layer).
 
@@ -79,6 +86,8 @@ Still to come: `candidate_sites` (T05, vacant-land layer).
 | `silver.traffic_count` | (`district_id`, `intersection_key`, `road`, `time_band`) | `district_name_th`, `subdistrict_id`, `khwaeng_name_th`, `report_month`, `survey_date`, `intersection_id`, `intersection_name`, `time_label`, six class counts, `count_vehicles`, `road_total_reported`, `intersection_total_reported`, `latitude`, `longitude`, `area_status`, `coord_fix_confidence`, `source_row`. Cleaning rules from `Dense/clean/clean_t.ipynb`; latest survey per intersection; rebuilt (overwrite) only when the result changes. Equals `t_clean.csv` |
 | `silver.district_traffic_mean` | `district_id` | sums of the six classes and `count_vehicles`, `n_intersections`, per-intersection `*_mean`, `n_roads`, `count_vehicles_main_road`, `count_vehicles_per_road`. Equals `district_mean.csv` |
 | `silver.vehicle_emissions` | `record_id` | `final_type` (Motorcycle, Car, Van, Pickup, **Bus** = bus and coach merged, Truck), `vehicle_type` (published wording), `brand`, `model`, `body_style`, `powertrain` (ICE/BEV/PHEV; trucks: diesel/diesel_b5/cng), `co2_g_km`, `co2_metric`, `co2_source`, `entity_name`, `drive_mode`, `source_dataset`, lineage columns, **`co2_basis`** (`per_vehicle_km` or `per_passenger_km`: only Bus rows are per passenger, **never multiply a vehicle count by them**), `loading_pct`, `co2_g_km_min`, `co2_g_km_max` (trucks: lowest and highest published scenario). Trucks: one record per configuration and fuel (24; plain and B5 diesel are separate), headline = normal driving at 50 % loading. Bus `record_id` is built from the published row, not the file hash |
+| `silver.cctv_vehicle_count` (notebook 07) | `image_id` | `camera_id`, `captured_at`, `district_id` (district of the camera), `n_motorcycle`, `n_car`, `n_pickup`, `n_van`, `n_bus`, `n_truck`, `n_total`, `file_name`. Newest bronze row per `filename`; kept only if the camera and the timestamp equal `silver.image_manifest` and `n_total` is the sum of the six classes. The YOLO model has six classes (not the four of `silver.detections` below) |
+| `silver.district_area` (notebook 08) | `district_id` | `district_name_th`, `area_km2` (derived: population 2565 / density 2565, total within 0.1 % of Bangkok's 1,568.7 km2), `population_2565`, `density_2565_per_km2`, `source_url` |
 | `silver.detections` (T12) | `image_id` | `camera_id`, `ts`, `ts_source` (`ocr`\|`filename`), `district_id`, `subdistrict_id`, `n_car`, `n_motorcycle`, `n_bus`, `n_truck`, `n_total`, `lighting` (`day`\|`dusk`\|`night`), `is_valid` |
 
 Later silver tables: `candidate_sites` (T07). Population (T09) is `silver.green_area.population`: registered residents per district (Dept of Provincial Administration, via Rocket Media Lab). The analysis unit is the **district**, so no khwaeng-level population is needed.
@@ -91,7 +100,12 @@ Built from silver only, rebuilt when the result differs (no change, no snapshot)
 |---|---|---|
 | `gold.co2_by_vehicle_class` (notebook 06) | `vehicle_class` (`car`, `van`, `truck`, `bus`, `motorbike`, `pickup`) | `n_records`, `avg_co2_g_km`, `median_co2_g_km`, `min_co2_g_km`, `max_co2_g_km`, `avg_co2_g_km_excl_bev`, `n_bev`, `co2_basis` (`per_vehicle_km`; **bus is `per_passenger_km`**), `co2_metric` (`CO2`, trucks `CO2e`), `unit`, `source`, `note`. From `silver.vehicle_emissions` (`Motorcycle` becomes `motorbike`). Equals `scrape/CO2_Emission/clean/co2_emission_by_vehicle_class.csv` |
 
-Later gold tables: `green_ratio` (district and subdistrict), `candidate_sites`, `vehicle_emission` (camera/district/hour; multiplies counts by `gold.co2_by_vehicle_class`, never uses the bus value for a vehicle count), `district_tier` (+ Top 10).
+| `gold.district_motorcycle_estimate` (notebook 07) | `district_id` | all 50 districts: `n_cameras`, `n_images`, `cars_detected`, `motorcycles_detected`, `moto_per_car_cctv`, `moto_per_car_used` (district ratio if >= 300 cars detected, else Bangkok-wide), `ratio_source`, `passenger_cars` (BMA), `motorcycles_est`, `vehicles_observed`, `vehicles_with_motorcycle_est`, `note`. The BMA counts have no motorcycle class, so this is an estimate |
+| `gold.model_parameter` (notebook 09) | `name` | `value`, `unit`, `kind` (`input` assumption or `derived` threshold P33/P60/P67), `source`. Every assumption of the carbon model (km per counted passage, night traffic, bus occupancy, canopy share, 0.829 kg CO2/m2 canopy, 30 % canopy target, tree survival ...) |
+| `gold.district_vehicle_emission` (notebook 09) | (`district_id`, `vehicle_class`) | 50 x 6 rows (car, pickup, van, bus, truck, motorbike): `vehicles_counted`, `count_basis` (`bma`, `bma_split_cctv`, `bma_split_bangkok`, `cctv_estimate`), `ef_g_km_vehicle` (bus: per-passenger factor x passengers), `co2_t_year`, `share_of_district`. `vans_pickups` is split by the CCTV pickup share; three-wheelers have no factor and are left out |
+| `gold.district_carbon_balance` (notebook 09) | `district_id` | `area_km2`, `population`, `green_area_sqm`, `canopy_m2`, `canopy_pct`, `emission_t_year` (E), `sequestration_t_year` (S), `net_t_year` (N = E - S), `intensity_t_km2_year` (I = N / area), `intensity_band` (high I > P67, moderate P33 < I <= P67, low 0 < I <= P33, balanced I <= 0), `canopy_below_target` (< 30 %), `tier` 1-4 + `tier_name`, `color`, `action_th`, `action_en`, `priority_rank`, `is_top10`, `canopy_gap_to_target_km2`, planting need to the P60 target and to net zero (`delta_s_*_t_year`, `canopy_to_add_*_m2`, `canopy_to_add_p60_rai`, `trees_to_plant_*`). Dashboard source (PO1, PO2, PD2) |
+
+Later gold tables: `green_ratio` (subdistrict level), `candidate_sites`.
 
 ## Rules
 

@@ -76,11 +76,11 @@ S3_SECRET_ACCESS_KEY=...
 
 ## 5. First run (this is the test)
 
-1. Open `lakehouse_notebooks/00_lake_setup_T02.ipynb`, kernel **Python (dsde .venv)**, run all cells.
+1. Open `lakehouse_notebooks/setup/00_lake_setup_T02.ipynb`, kernel **Python (dsde .venv)**, run all cells.
    - The setup cell must print `Mode    : cloud`.
    - The smoke test must print `pyducklake smoke test: PASS`.
    - The first run downloads the DuckDB extensions `postgres`, `httpfs` and `ducklake` (a few MB).
-2. Run `lakehouse_notebooks/01_bronze_silver_ingest_T03.ipynb` (needs the local dataset, see README 2.3).
+2. Run `lakehouse_notebooks/cctv/01_bronze_silver_ingest_T03.ipynb` (needs the local dataset, see README 2.3).
 3. Check the result:
    - `flow()` shows 100 / 61,319 / 100 / 61,319 rows (same as local).
    - The R2 dashboard shows Parquet files under `cctv-lake/`.
