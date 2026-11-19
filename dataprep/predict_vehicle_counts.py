@@ -40,7 +40,11 @@ def main() -> None:
     data = Path(a.data)
     out = Path(a.out)
     model = YOLO(a.weights)
-    names = [model.names[i] for i in sorted(model.names)]
+    # fixed column order (what notebook 07 expects); classes are matched by NAME, so a model with another class order works
+    names = ["motorcycle", "car", "pickup", "van", "bus", "truck"]
+    by_name = {v.lower(): k for k, v in model.names.items()}
+    assert sorted(by_name) == sorted(names), f"model classes {sorted(by_name)} are not {sorted(names)}"
+    col = {by_name[n]: i for i, n in enumerate(names)}          # model class index -> column
     files = sorted((data / "cctv_images").rglob("*.jpg"))
     done: set[str] = set()
     if out.exists():
@@ -53,7 +57,7 @@ def main() -> None:
     with open(out, "a", newline="", encoding="utf-8-sig") as fh:
         w = csv.writer(fh)
         if new:
-            w.writerow(["camera_id", "timestamp", *[n.lower() for n in names], "total", "filename"])
+            w.writerow(["camera_id", "timestamp", *names, "total", "filename"])
         for i in range(0, len(todo), a.batch):
             batch = todo[i:i + a.batch]
             res = model.predict([str(p) for p in batch], device=a.device, half=a.device != "cpu",
@@ -65,7 +69,7 @@ def main() -> None:
                 ts = f"{d[:4]}-{d[4:6]}-{d[6:]} {t[:2]}:{t[2:4]}:{t[4:]}" if m else ""
                 cnt = [0] * len(names)
                 for c in r.boxes.cls.int().tolist():
-                    cnt[c] += 1
+                    cnt[col[c]] += 1
                 w.writerow([cam, ts, *cnt, sum(cnt), p.name])
             fh.flush()
             if (i // a.batch) % 50 == 0:
