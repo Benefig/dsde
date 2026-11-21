@@ -37,14 +37,14 @@ PRED_CSV = ROOT / "predictions" / "yolo_vehicle_counts.csv"
 PRED_META = ROOT / "predictions" / "yolo_vehicle_counts.model.json"
 IMG_PAT = re.compile(r"^(\d+)_.*_(\d{8})_(\d{6})\.jpg$", re.I)
 TRANSIENT = ("server closed the connection", "connection reset", "connection refused", "could not connect",
-             "ssl syscall", "timeout expired", "temporary failure", "bad gateway", "service unavailable")
+             "ssl syscall", "ssl connect error", "error for http get", "timeout expired", "temporary failure", "bad gateway", "service unavailable")
 
 # scrapers that run without arguments and write raw_output/ (cached, rate-limited, robots.txt checked inside each)
 SCRAPERS = [
     "scrape/Geo/District_Area/scrape_district_area.py",
     "scrape/Vehicle_Registration/DLT_Registered/scrape_dlt_registered.py",
     "scrape/CO2_Emission/Carbon_Independent_Bus/scrape_carbon_independent_bus.py",
-    "scrape/CO2_Emission/COemit/scrape_ecosticker.py",
+    "scrape/CO2_Emission/COemit/scrape_ecosticker.py --output scrape/CO2_Emission/COemit/raw_output/ecosticker_vehicles.csv",
     "scrape/Green_Area/Park_Green_Area/scrape_bkk_park.py",
     "scrape/Traffic_Density/Dense/scrape_bangkok_vehicle_counts.py",
 ]
@@ -94,7 +94,8 @@ def numbers(text: str | None) -> set[int]:
 # ---------------------------------------------------------------- stage 1: scrape
 def stage_scrape(py: str, dry: bool) -> None:
     say("== 1. scrape: refresh raw sources ==")
-    for rel in SCRAPERS:
+    for entry in SCRAPERS:
+        rel, *extra = entry.split()          # "<script> [args]": a scraper whose default output is not its raw_output/ folder
         script = ROOT / rel
         if not script.exists():
             say(f"   skip   {rel} (missing)")
@@ -103,7 +104,8 @@ def stage_scrape(py: str, dry: bool) -> None:
             say(f"   would run {rel}")
             continue
         t = time.time()
-        r = subprocess.run([py, str(script)], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        r = subprocess.run([py, str(script), *extra], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           env={**os.environ, "PYTHONUTF8": "1"})
         status = "ok" if r.returncode == 0 else "FAILED (using the CSV from the last run)"
         say(f"   {status:<9} {rel}  {time.time() - t:.0f}s")
         if r.returncode:
