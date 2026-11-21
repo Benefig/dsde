@@ -19,3 +19,6 @@ scrape/CO2_Emission/TGO_Truck_EF/input/
 
 logs/
 predictions/*.bak*
+
+# the dashboard snapshot of the gold tables is the app default data: keep it in git
+!dashboard/data/

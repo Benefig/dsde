@@ -110,6 +110,9 @@ Built from silver only, rebuilt when the result differs (no change, no snapshot)
 
 | `gold.vehicle_mix_check` (notebook 10) | (`source`, `vehicle_class`) | motorbike, pickup_van, bus, truck vehicles **per car** for `dlt_registered_bangkok` (registered stock) and `cctv_current` (model detections), and `ratio_vs_dlt` (CCTV per-car / DLT per-car; 1 = same mix). Plausibility check of the prediction model, not ground truth |
 | `gold.district_priority` (notebook 09) | `district_id` | all 50 districts, one row each, ordered by `priority_rank`: `is_top10`, tier, population, `green_sqm_per_person`, canopy, emission, net, intensity, `top_emitting_class` and `top_class_share`, planting need and feasibility, action text. The Top 10 report (PD2) is `WHERE is_top10` |
+| `gold.dashboard_district` (notebook 11) | `district_id` | 50 rows for the Streamlit dashboard: BMA traffic counts by vehicle type (`count_vehicles_main_road`, `count_vehicles_per_road`, `n_intersections`, `n_roads`), population and green area, `cameras`, and the **placeholder** `index_score`, `tier_th` (ดี / พอใช้ / เฝ้าระวัง / วิกฤต), `district_rank`, `few_points`. Not the carbon tier of `district_carbon_balance` |
+| `gold.dashboard_intersection` (notebook 11) | `district_id`, `intersection_key`, `time_band`, `report_month` | one row per intersection and time band (3,144), `report_month` as `YYYY-MM`, with coordinates |
+| `gold.dashboard_camera` (notebook 11) | `camera_id` | the 100 cameras with `district_id` (from `silver.cctv_vehicle_count`), location and coordinates |
 
 `district_carbon_balance` also has `canopy_to_add_p60_pct_of_area` (can exceed 100 %), `planting_alone_feasible` (needed canopy fits in the room up to the 30 % target), `max_absorption_at_target_t_year` and `emission_cut_needed_p60_t_year` (the part of the extra absorption that planting cannot deliver).
 

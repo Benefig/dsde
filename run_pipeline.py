@@ -213,7 +213,7 @@ def stage_notebooks(py: str, a: argparse.Namespace, out_dir: Path) -> tuple[bool
                 say(f"   stopped: later notebooks depend on this one, not run: {', '.join(skipped)}")
             ok_all = False
             break
-        if p.name.startswith("11_"):
+        if p.name.startswith("12_"):
             summary_nb = p if a.inplace else out_dir / p.name
     return ok_all, summary_nb
 
@@ -222,7 +222,7 @@ def stage_notebooks(py: str, a: argparse.Namespace, out_dir: Path) -> tuple[bool
 def print_summary(nb_path: Path | None) -> None:
     say("== 4. summary ==")
     if not nb_path or not nb_path.exists():
-        say("   (summary notebook 11 did not run)")
+        say("   (summary notebook 12 did not run)")
         return
     nb = json.loads(nb_path.read_text(encoding="utf-8"))
     for c in nb["cells"]:

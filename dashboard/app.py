@@ -13,10 +13,9 @@ import pydeck as pdk
 import streamlit as st
 import streamlit.components.v1 as components
 
+from data_source import load_gold
+
 ROOT = Path(__file__).resolve().parent.parent
-TRAFFIC = ROOT / "scrape/Traffic_Density/Dense/clean"
-GREEN = ROOT / "scrape/Green_Area/Park_Green_Area/raw_output/green_area_by_district.csv"
-CCTV = ROOT / "dataprep"
 BOUNDARY = Path(__file__).resolve().parent / "assets/bkk_districts.json"
 
 WHO_GREEN = 9  # ตร.ม./คน
@@ -93,45 +92,36 @@ st.markdown(
 # ---------- data ----------
 @st.cache_data
 def load():
+    """Gold tables (dashboard/data_source.py) -> the frames the page uses. Column names below are the page's own."""
     geo = json.loads(BOUNDARY.read_text(encoding="utf-8"))
     names = pd.DataFrame([f["properties"] for f in geo["features"]])
 
-    dm = pd.read_csv(TRAFFIC / "district_mean.csv", encoding="utf-8-sig")
-    green = pd.read_csv(GREEN, encoding="utf-8-sig", thousands=",").rename(columns={
-        "เขต": "district",
-        "จำนวนประชากร (คน)": "pop",
-        "ขนาดพื้นที่สีเขียว (ตร.ม.)": "green_sqm",
-        "อัตราพื้นที่สีเขียวต่อประชากร (ตร.ม./คน)": "green_pp",
-        "อัตราพื้นที่สวนฯ ที่เข้าถึงได้ต่อประชากร (ตร.ม./คน)": "park_pp",
+    g, gi, gc = load_gold()
+    dm = g.rename(columns={
+        "district_id": "district_code", "district_name_th": "district", "population": "pop", "green_area_sqm": "green_sqm",
+        "green_sqm_per_person": "green_pp", "accessible_park_sqm_per_person": "park_pp",
+        "index_score": "index", "tier_th": "tier", "district_rank": "rank",
     })
-    cams = pd.read_csv(CCTV / "cctv_by_district.csv", encoding="utf-8-sig")[["district_en", "cameras"]]
-
-    df = (dm.merge(names[["district_code", "district_en"]], on="district_code")
-            .merge(green[["district", "pop", "green_sqm", "green_pp", "park_pp"]], on="district", how="left")
-            .merge(cams, on="district_en", how="left"))
-    df["cameras"] = df["cameras"].fillna(0).astype(int)
-
-    # ดัชนีชั่วคราว: เฉลี่ยเปอร์เซ็นไทล์ของรถถนนหลัก (มาก = แย่) กับพื้นที่สีเขียวต่อคน (น้อย = แย่)
-    df["traffic_pct"] = df["count_vehicles_main_road"].rank(pct=True)
-    df["green_pct"] = df["green_pp"].rank(pct=True, ascending=False)
-    raw = (df["traffic_pct"] + df["green_pct"]) / 2 * 100
-    df["index"] = raw.round()
-    df["tier"] = pd.cut(raw, [-1, 25, 50, 75, 101], labels=TIERS, right=False).astype(str)
-    df["rank"] = df["index"].rank(ascending=False, method="min").astype(int)
-    df["few_points"] = df["n_intersections"] < 3
+    dm["district_code"] = dm["district_code"].astype(int)
+    df = dm.merge(names[["district_code", "district_en"]], on="district_code")
+    first = [c for c in dm.columns if c not in ("pop", "green_sqm", "green_pp", "park_pp", "cameras", "traffic_pct", "green_pct",
+                                                "index", "tier", "rank", "few_points")]
+    df = df[first + ["district_en", "pop", "green_sqm", "green_pp", "park_pp", "cameras", "traffic_pct", "green_pct",
+                     "index", "tier", "rank", "few_points"]]
 
     # rough label position: mean of the largest outer ring
     centre = {}
     for f in geo["features"]:
-        g = f["geometry"]
-        rings = [p[0] for p in g["coordinates"]] if g["type"] == "MultiPolygon" else [g["coordinates"][0]]
+        gm = f["geometry"]
+        rings = [p[0] for p in gm["coordinates"]] if gm["type"] == "MultiPolygon" else [gm["coordinates"][0]]
         ring = np.array(max(rings, key=len))
         centre[f["properties"]["district_code"]] = ring.mean(axis=0)
     df["lon"] = df["district_code"].map(lambda c: centre[c][0])
     df["lat"] = df["district_code"].map(lambda c: centre[c][1])
 
-    t = pd.read_csv(TRAFFIC / "t_clean.csv", encoding="utf-8-sig")
-    return geo, df, t
+    t = gi.rename(columns={"district_name_th": "district"})
+    cams = gc.assign(district_en=gc["district_id"].astype("Int64").map(names.set_index("district_code")["district_en"]))
+    return geo, df, t, cams
 
 
 def polygons(geo, df):
@@ -216,7 +206,7 @@ def map_view():
     return [pdk.View("MapView", controller={"scrollZoom": False, "doubleClickZoom": True})]
 
 
-geo, df, t = load()
+geo, df, t, cams = load()
 months = t["report_month"].dropna()
 names = sorted(df["district"])
 
@@ -501,10 +491,9 @@ with tab_dist:
     pts["name"] = pts["intersection_key"]
     pts["info"] = pts["total"].map("{:,.0f}".format) + " คัน/วัน · " + pts["month"]
 
-    cams = pd.read_csv(CCTV / "cctv_info_with_district.csv", encoding="utf-8-sig")
-    cams = cams[cams["district_en"] == row["district_en"]].copy()
-    cams["name"] = "กล้อง " + cams["camera_id"].astype(str)
-    cams["info"] = cams["location_detail"].fillna("")
+    cams_d = cams[cams["district_en"] == row["district_en"]].copy()
+    cams_d["name"] = "กล้อง " + cams_d["camera_id"].astype(str)
+    cams_d["info"] = cams_d["location_detail"].fillna("")
 
     outline = polygons(geo, df[df["district"] == district])
     layers = [
@@ -512,10 +501,10 @@ with tab_dist:
                   get_line_color=[31, 92, 67, 255], get_line_width=0, line_width_min_pixels=2),
         pdk.Layer("ScatterplotLayer", pts, get_position=["lon", "lat"], get_radius="radius",
                   get_fill_color=[168, 50, 42, 170], pickable=True),
-        pdk.Layer("ScatterplotLayer", cams, get_position=["longitude", "latitude"], get_radius=1,
+        pdk.Layer("ScatterplotLayer", cams_d, get_position=["longitude", "latitude"], get_radius=1,
                   radius_min_pixels=5, get_fill_color=[30, 90, 200, 230], pickable=True),
     ]
-    ctr = pts if len(pts) else cams.rename(columns={"latitude": "lat", "longitude": "lon"})
+    ctr = pts if len(pts) else cams_d.rename(columns={"latitude": "lat", "longitude": "lon"})
     left, right = st.columns([3, 2])
     with left:
         st.markdown(
