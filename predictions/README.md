@@ -1,8 +1,8 @@
 # predictions · model output drop-in
 
-`yolo_vehicle_counts.csv` is the **hand-over slot** between the computer-vision work (YOLOv8n `best.pt`) and the lake. Notebook `lakehouse_notebooks/cctv/07_cctv_vehicle_counts_motorcycle_estimate_T12.ipynb` reads it; nothing else needs to change when the file is replaced.
+`yolo_vehicle_counts.csv` is the **hand-over slot** between the computer-vision work (YOLO weights) and the lake. Notebook `lakehouse_notebooks/cctv/07_cctv_vehicle_counts_motorcycle_estimate_T12.ipynb` reads it; nothing else needs to change when the file is replaced.
 
-**Now in the repo:** the output of `bestCCTV_yolo11s.pt` (YOLO11s, conf 0.25, imgsz 640) on all 61,319 images (conf 0.25, imgsz 640). The teammate who owns the model pushes their own file over it.
+**Now in the repo:** the output of `bestMax.pt` ("nightvision", YOLO11s-size, conf 0.25, imgsz 640) on all 61,319 images. The teammate who owns the model pushes their own file over it.
 
 ## How to upload your own predictions
 
