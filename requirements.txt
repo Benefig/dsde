@@ -16,3 +16,7 @@ ipykernel>=6
 nbconvert>=7
 nbformat>=5
 pymupdf>=1.24   # scrape/CO2_Emission/TGO_Truck_EF/parse_tgo_truck_ef.py
+
+# Dashboard (dashboard/app.py)
+streamlit>=1.45  # pinned table columns
+pydeck>=0.9

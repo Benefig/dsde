@@ -1,0 +1,149 @@
+<!doctype html>
+<!--
+  Streamlit component: a pydeck map that stays mounted between reruns.
+  Python sends the pydeck JSON spec (deck.to_json()); clicking a district sends
+  {district, t} back with streamlit:setComponentValue, so the app reruns without a page reload.
+  The Streamlit component protocol is used directly (postMessage), so there is no npm build.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.14.0/dist/maplibre-gl.css">
+<script src="https://cdn.jsdelivr.net/npm/@deck.gl/jupyter-widget@9.3.2/dist/index.js"></script>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; background: #F7F6F2;
+               font-family: "Sukhumvit Set", Thonburi, "Noto Sans Thai", "Leelawadee UI", sans-serif; }
+  #map { position: relative; width: 100%; height: 100vh; border-radius: 8px; overflow: hidden; }
+  #map canvas { z-index: 1; background: none; }
+  .mz { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; z-index: 5;
+        box-shadow: 0 1px 3px rgba(0,0,0,.2); border-radius: 6px; overflow: hidden; }
+  .mz button { width: 32px; height: 32px; border: 0; background: #fff; font: 600 18px system-ui; cursor: pointer; }
+  .mz button + button { border-top: 1px solid #ddd; }
+  .mhint { position: absolute; left: 10px; bottom: 10px; z-index: 5; background: rgba(255,255,255,.92);
+           padding: 4px 9px; border-radius: 6px; font-size: 12px; color: #333; pointer-events: none; }
+  .mlabel { position: absolute; z-index: 4; transform: translate(-50%, -50%); pointer-events: none; white-space: nowrap;
+            font-weight: 700; font-size: 13px; color: #111;
+            background: rgba(255,255,255,.88); padding: 1px 6px; border-radius: 4px; border: 1px solid #111; }
+  .mlabel.main { z-index: 6; background: #111; color: #fff; font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<script>
+(function () {
+  const el = document.getElementById('map');
+  let deck = null, args = {}, viewId = null, active = false, labels = [];
+
+  // ---- Streamlit component protocol ----
+  function send(type, data) {
+    window.parent.postMessage(Object.assign({isStreamlitMessage: true, type: type}, data), '*');
+  }
+  window.addEventListener('message', function (e) {
+    if (e.data && e.data.type === 'streamlit:render') render(e.data.args);
+  });
+  send('streamlit:componentReady', {apiVersion: 1});
+
+  // ---- hint, zoom buttons ----
+  const hint = document.createElement('div'); hint.className = 'mhint'; el.appendChild(hint);
+  function setHint() {
+    hint.textContent = active
+      ? 'ใช้สองนิ้วเลื่อนแผนที่ได้ · จีบนิ้วหรือ Ctrl+เลื่อน = ซูม · เลื่อนเมาส์ออกเพื่อเลื่อนหน้า'
+      : (args.clickable ? 'คลิกแผนที่เพื่อเลื่อนด้วยสองนิ้ว แล้วคลิกเขตเพื่อเลือก · ' : 'คลิกแผนที่เพื่อเลื่อนด้วยสองนิ้ว · ')
+        + 'จีบนิ้วหรือ Ctrl+เลื่อน = ซูม';
+  }
+  el.addEventListener('mouseleave', function () { active = false; setHint(); });
+
+  const z = document.createElement('div'); z.className = 'mz';
+  z.innerHTML = '<button type="button" aria-label="ซูมเข้า">+</button><button type="button" aria-label="ซูมออก">&minus;</button>';
+  el.appendChild(z);
+  z.children[0].onclick = function (e) { e.stopPropagation(); const v = vp(); if (v) zoomAt(v.width / 2, v.height / 2, 1); };
+  z.children[1].onclick = function (e) { e.stopPropagation(); const v = vp(); if (v) zoomAt(v.width / 2, v.height / 2, -1); };
+
+  // ---- view helpers ----
+  function vp() { return deck && deck.getViewports()[0]; }
+  function go(cx, cy, zoom) {
+    const v = vp(); if (!v) return;
+    const [lng, lat] = v.unproject([cx, cy]);
+    deck.setProps({initialViewState: {longitude: lng, latitude: lat, zoom: zoom, pitch: 0, bearing: 0}});
+  }
+  function zoomAt(px, py, dz) {
+    const v = vp(); if (!v) return;
+    const zoom = Math.max(args.min_zoom || 8, Math.min(17, v.zoom + dz));
+    const s = Math.pow(2, zoom - v.zoom);
+    go(px + (v.width / 2 - px) / s, py + (v.height / 2 - py) / s, zoom);
+  }
+
+  // page scrolls over the map until it is clicked; then two-finger scroll pans; pinch / Ctrl+scroll zooms
+  el.addEventListener('wheel', function (e) {
+    const v = vp(); if (!v) return;
+    const k = e.deltaMode === 1 ? 16 : 1;
+    if (e.ctrlKey) {
+      e.preventDefault();
+      const box = (deck.canvas || el).getBoundingClientRect();
+      zoomAt(e.clientX - box.left, e.clientY - box.top, Math.max(-1, Math.min(1, -e.deltaY * k * 0.01)));
+    } else if (active) {
+      e.preventDefault();
+      go(v.width / 2 + e.deltaX * k, v.height / 2 + e.deltaY * k, v.zoom);
+    }
+  }, {capture: true, passive: false});
+
+  // ---- labels on top of the map (HTML, so Thai vowels render properly) ----
+  function setLabels(list) {
+    labels.forEach(function (l) { l.d.remove(); });
+    labels = (list || []).map(function (l) {
+      const d = document.createElement('div'); d.className = l.main ? 'mlabel main' : 'mlabel';
+      d.textContent = l.text; el.appendChild(d);
+      return {d: d, pos: [l.lon, l.lat]};
+    });
+    placeLabels();
+  }
+  function placeLabels() {
+    const v = vp(); if (!v) return;
+    labels.forEach(function (l) {
+      const [x, y] = v.project(l.pos);
+      l.d.style.left = x + 'px'; l.d.style.top = y + 'px';
+    });
+  }
+
+  function tooltip(info) {
+    if (!info.object || !args.tooltip) return null;
+    const o = info.object, p = o.properties || {};
+    const html = args.tooltip.replace(/\{(\w+)\}/g, function (_, k) {
+      const v = k in p ? p[k] : o[k];
+      return v === undefined || v === null ? '' : String(v);
+    });
+    return {html: html, style: {fontFamily: 'inherit', fontSize: '13px', padding: '6px 9px', borderRadius: '6px'}};
+  }
+
+  function onClick(info) {
+    if (!active) { active = true; setHint(); return; }  // first click only wakes the map
+    const p = info.object && info.object.properties;
+    if (args.clickable && p && p.district && p.district !== args.selected) {
+      send('streamlit:setComponentValue', {value: {district: p.district, t: Date.now()}, dataType: 'json'});
+    }
+  }
+
+  function render(a) {
+    args = a;
+    document.getElementById('map').style.height = a.height + 'px';
+    send('streamlit:setFrameHeight', {height: a.height});
+    const spec = JSON.parse(a.spec);
+    const extra = {getTooltip: tooltip, onClick: onClick, onAfterRender: placeLabels};
+    if (!deck) {
+      deck = createDeck({container: el, jsonInput: spec, tooltip: false});
+      deck.setProps(extra);
+      viewId = a.view_id;
+    } else {
+      // keep the user's current view unless the map should recentre (e.g. another district's map)
+      if (a.view_id === viewId) delete spec.initialViewState;
+      viewId = a.view_id;
+      updateDeck(spec, deck);
+      deck.setProps(extra);
+    }
+    setHint();
+    setLabels(a.labels);
+  }
+})();
+</script>
+</body>
+</html>
