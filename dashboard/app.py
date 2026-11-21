@@ -15,7 +15,7 @@ import streamlit.components.v1 as components
 
 ROOT = Path(__file__).resolve().parent.parent
 TRAFFIC = ROOT / "scrape/Traffic_Density/Dense/clean"
-GREEN = ROOT / "scrape/Green_Area/Park_Green_Area/output/green_area_by_district.csv"
+GREEN = ROOT / "scrape/Green_Area/Park_Green_Area/raw_output/green_area_by_district.csv"
 CCTV = ROOT / "dataprep"
 BOUNDARY = Path(__file__).resolve().parent / "assets/bkk_districts.json"
 

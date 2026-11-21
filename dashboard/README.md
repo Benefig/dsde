@@ -11,7 +11,7 @@ Run it from the repo root so `.streamlit/config.toml` is picked up.
 
 Inputs (all already in the repo):
 - `scrape/Traffic_Density/Dense/clean/district_mean.csv`, `t_clean.csv`
-- `scrape/Green_Area/Park_Green_Area/output/green_area_by_district.csv`
+- `scrape/Green_Area/Park_Green_Area/raw_output/green_area_by_district.csv`
 - `dataprep/cctv_by_district.csv`, `cctv_info_with_district.csv`
 - `dashboard/assets/bkk_districts.json`: district outlines, merged from the BMA subdistrict boundaries and simplified
 
