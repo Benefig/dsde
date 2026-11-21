@@ -99,7 +99,34 @@ python -c "from pathlib import Path; p=Path('data'); print(len(list(p.glob('cctv
 
 ## 3. Run
 
-### 3.1 Interactively (recommended)
+### 3.0 One command (recommended)
+
+```bash
+python run_pipeline.py
+```
+
+Runs raw data -> bronze -> silver -> gold end to end and prints a summary (rows per table, snapshots this run created, tiers, Top 10). Re-run it whenever data is new or edited: guards skip what is already loaded, changed data lands as a new batch (silver keeps the newest row per key), and a run with nothing new creates no snapshots.
+
+| Command | Use |
+|---|---|
+| `python run_pipeline.py` | process whatever is new or changed |
+| `python run_pipeline.py --scrape` | refresh the scraped CSVs first (slow, needs internet; a failed scraper falls back to its last CSV) |
+| `python run_pipeline.py --from 07` / `--only 07,09` / `--skip 05` | part of the chain, by notebook number |
+| `python run_pipeline.py --repredict --weights bestMax.pt` | redo the YOLO counts for all images with other weights |
+| `python run_pipeline.py --dry-run` | show the plan, run nothing |
+
+Stages: (1) scrape, only with `--scrape`; (2) predict: images with no row in `predictions/yolo_vehicle_counts.csv` are run through the weights (default `bestMax.pt`, GPU, resumable; `predictions/yolo_vehicle_counts.model.json` records which model made the file, and two models are never mixed in one file); (3) every notebook in `lakehouse_notebooks/` in number order, with a retry when the cloud connection drops; (4) summary. A failed notebook stops the run, because the later ones depend on it. Executed copies and logs go to `logs/pipeline/<time>/` (git-ignored); `--inplace` saves outputs into the notebooks instead. Pipeline logic stays in the notebooks; `run_pipeline.py` only orders them.
+
+New or edited data, by kind:
+
+| What changed | What to do |
+|---|---|
+| new CCTV images in `data/` | `python run_pipeline.py` (predicts only the new images, then loads them) |
+| teammate's predictions CSV | drop it over `predictions/yolo_vehicle_counts.csv`, run the command |
+| edited scraped CSV or re-scraped source | run the command (or `--scrape`) |
+| changed assumption in `gold.model_parameter` (notebook 09 `PARAMS`) | edit it, run the command; gold is rebuilt only if the result differs |
+
+### 3.1 Interactively (to watch the data move)
 
 ```bash
 jupyter lab
@@ -168,6 +195,7 @@ Also expected in notebook 01: every camera's image count matches the CSV (0 mism
 dsde/
 ├── README.md
 ├── requirements.txt
+├── run_pipeline.py    (ONE COMMAND: predict new images, run every notebook raw -> bronze -> silver -> gold, print summary)
 ├── docs/data_contract.md
 ├── lakehouse_notebooks/
 │   ├── README.md                    (what is in each folder, run order, dependencies)
