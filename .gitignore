@@ -16,3 +16,6 @@ dataprep/geo/
 cache/
 _download_test/
 scrape/CO2_Emission/TGO_Truck_EF/input/
+
+logs/
+predictions/*.bak*

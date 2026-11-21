@@ -1,0 +1,42 @@
+﻿as_of_date,row_order,type_code,type_label,whole_kingdom,bangkok,regional,source_url
+2026-10-31,1,,รวมทั้งสิ้น Grand Total,46243331,12791328,33452003,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,2,,รวมรถตามกฎหมายว่าด้วยรถยนต์ (Total Vehicle under Motor Vehicle Act),44872820,12606426,32266394,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,3,รย.1,รย. 1 รถยนต์นั่งส่วนบุคคลไม่เกิน 7 คน Sedan (Not more than 7 Pass.),12893267,6030137,6863130,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,4,รย.2,รย. 2 รถยนต์นั่งส่วนบุคคลเกิน 7 คน Microbus & Passenger Van,456694,240057,216637,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,5,รย.3,รย. 3 รถยนต์บรรทุกส่วนบุคคล Van & Pick Up,6892398,1447679,5444719,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,6,รย.4,รย. 4 รถยนต์สามล้อส่วนบุคคล Motortricycle,1332,648,684,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,7,รย.5,รย. 5 รถยนต์รับจ้างระหว่างจังหวัด Interprovincial Taxi,0,0,0,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,8,รย.6,รย. 6 รถยนต์รับจ้างบรรทุกคนโดยสารไม่เกิน 7 คน Urban Taxi,70941,66927,4014,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,9,,- บุคคลธรรมดา,22821,22130,691,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,10,,- นิติบุคคล,47577,44257,3320,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,11,,- ไม่ระบุ,543,540,3,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,12,รย.7,รย. 7 รถยนต์สี่ล้อเล็กรับจ้าง Fixed Route Taxi,1747,1235,512,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,13,รย.8,รย. 8 รถยนต์รับจ้างสามล้อ Motortricycle Taxi (Tuk Tuk),16671,8569,8102,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,14,รย.9,รย. 9 รถยนต์บริการธุรกิจ Hotel Taxi,3740,477,3263,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,15,รย.10,รย.10 รถยนต์บริการทัศนาจร Tour Taxi,5351,1961,3390,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,16,รย.11,รย.11 รถยนต์บริการให้เช่า Car For Hire,57,24,33,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,17,รย.12,รย.12 รถจักรยานยนต์ส่วนบุคคล Motorcycle,23614013,4585520,19028493,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,18,รย.13,รย.13 รถแทรกเตอร์ Tractor,652959,136385,516574,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,19,รย.14,รย.14 รถบดถนน Road Roller,17378,4210,13168,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,20,รย.15,รย.15 รถใช้งานเกษตรกรรม Farm Vehicle,110381,7,110374,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,21,รย.16,รย.16 รถพ่วง Automobile Trailer,10238,8256,1982,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,22,รย.17,รย.17 รถจักรยานยนต์สาธารณะ Public Motorcycle,116880,70250,46630,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,23,,- วิน,103604,57183,46421,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,24,,- แอปพลิเคชัน,11786,11631,155,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,25,,- วินและแอปพลิเคชัน,1490,1436,54,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,26,รย.18,รย. 18 รถยนต์รับจ้างผ่านระบบอิเล็กทรอนิกส์ Ride-Hailing Car,8773,4084,4689,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,27,,รวมรถตามกฎหมายว่าด้วยการขนส่งทางบก  (Total Vehicle under Land Transport Act),1370511,184902,1185609,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,28,,รวมรถโดยสาร Bus : Total,118166,30093,88073,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,29,,แยกเป็น - ประจำทาง Fixed Route Bus,47333,13190,34143,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,30,,หมวด 1,11923,6946,4977,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,31,,หมวด 2,5040,2878,2162,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,32,,หมวด 3,7029,149,6880,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,33,,หมวด 4,21869,2819,19050,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,34,,ระหว่างประเทศ,35,12,23,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,35,,ไม่ระบุ,1437,386,1051,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,36,,- ไม่ประจำทาง Non Fixed Route Bus,56854,13970,42884,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,37,,- ส่วนบุคคล Private Bus,13979,2933,11046,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,38,,รวมรถบรรทุก Truck : Total,1251776,154809,1096967,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,39,,แยกเป็น - ไม่ประจำทาง Non Fixed Route Truck,445572,92869,352703,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,40,,- ส่วนบุคคล Private Truck,806204,61940,744264,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
+2026-10-31,41,,รถขนาดเล็ก Small Rural Bus,569,0,569,https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1335
