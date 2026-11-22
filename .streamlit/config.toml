@@ -1,0 +1,9 @@
+[theme]
+base = "light"
+primaryColor = "#1F6B45"
+backgroundColor = "#F7F8F1"
+secondaryBackgroundColor = "#EEF7E8"
+textColor = "#18291F"
+
+[client]
+toolbarMode = "viewer"   # hide Deploy and developer menu items

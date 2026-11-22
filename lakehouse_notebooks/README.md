@@ -6,7 +6,7 @@ All pipeline code. **The folder says which data domain a notebook works on; the 
 lakehouse_notebooks/
 ├── setup/          the lake itself
 │   ├── 00_lake_setup_T02                         creates lake, schemas, contract tables
-│   └── 11_run_summary_T14                        read-only: rows per table, this run's snapshots, tiers, Top 10
+│   └── 12_run_summary_T14                        read-only: rows per table, this run's snapshots, tiers, Top 10
 ├── cctv/           CCTV images and what the model sees in them
 │   ├── 01_bronze_silver_ingest_T03               cctv_info.csv + ~61k images → camera_info, image_manifest
 │   └── 07_cctv_vehicle_counts_motorcycle_estimate_T12   YOLO counts → cctv_vehicle_count → district motorcycle estimate
@@ -22,7 +22,9 @@ lakehouse_notebooks/
 │   └── 08_district_area_bronze_silver_T05        district area (km2)
 └── gold/           analysis-ready tables, built from silver and other gold only
     ├── 06_gold_co2_by_vehicle_class_T13          emission factor per vehicle class
-    └── 09_gold_carbon_balance_tiers_T13          district x vehicle class emission, net carbon, tiers, planting need
+    ├── 09_gold_carbon_balance_tiers_T13          district x vehicle class emission, net carbon, tiers, planting need
+    ├── 11_gold_dashboard_tables_T31              the 3 tables the Streamlit dashboard reads + CSV snapshots in dashboard/data/
+    └── 13_gold_priority_score                    priority score Pd (net CO2 per km2, green per person, offset) and urgency level 1-5
 ```
 
 ## Dependencies (run the left side first)
@@ -35,8 +37,10 @@ lakehouse_notebooks/
 | `gold/06` | `co2_emission/03` |
 | `cctv/07` | `cctv/01` (image manifest), `traffic/04` (districts, BMA counts), `predictions/yolo_vehicle_counts.csv` |
 | `traffic/10` | `traffic/04` (district codes), `cctv/07` (CCTV counts), the DLT CSV from `scrape/Vehicle_Registration/` |
-| `setup/11` | everything (read-only summary; last step of `run_pipeline.py`) |
+| `gold/11` | `traffic/04`, `green_area/02`, `cctv/01`, `cctv/07` (silver only) |
+| `setup/12` | everything (read-only summary; last step of `run_pipeline.py`) |
 | `gold/09` | `gold/06`, `cctv/07`, `traffic/04`, `green_area/02`, `geo/08` |
+| `gold/13` | `gold/09`, `green_area/02` |
 
 ## Run it all
 
