@@ -22,3 +22,8 @@ Older CSV inputs (no longer read by the app):
 The index in the app is a placeholder until the team settles the emission formula. See the "ที่มาข้อมูล" tab.
 - `dashboard/deck_map/index.html`: small Streamlit component that renders the pydeck map, so clicking a district updates the app without a page reload
 - `dashboard/pick_table/index.html`: the district table component (severity-coloured bars, sortable, click a row to pick a district)
+
+Also in this folder (from the `gold/11_gold_dashboard_tables_T31` notebook, not read by `app.py` yet):
+`dashboard/data/gold_dashboard_*.csv` snapshots and `dashboard/data_source.py`
+(`DASHBOARD_SOURCE=snapshot|lake`). They hold the earlier placeholder index; the app now uses the
+gold Tier from `gold.district_priority` through `dashboard/lake.py`.
