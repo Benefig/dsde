@@ -4,3 +4,6 @@ primaryColor = "#1F5C43"
 backgroundColor = "#F7F6F2"
 secondaryBackgroundColor = "#EEECE5"
 textColor = "#1C1C1A"
+
+[client]
+toolbarMode = "viewer"   # hide Deploy and developer menu items

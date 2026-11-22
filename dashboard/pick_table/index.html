@@ -1,0 +1,87 @@
+<!doctype html>
+<!--
+  Streamlit component: the district table. Bars take each row's severity colour, headers sort,
+  and clicking a row sends {district, t} back to Python (same postMessage protocol as deck_map).
+  Python sends the <thead>/<tbody> markup in args.html.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; font-family: "Source Sans", "Source Sans Pro", "Sukhumvit Set", Thonburi, sans-serif;
+         font-size: 14px; color: #1C1C1A; background: transparent; }
+  .wrap { overflow: auto; border: 1px solid #E3E1DA; border-radius: 8px; background: #fff; }
+  table { border-collapse: separate; border-spacing: 0; width: 100%; }
+  th, td { padding: 6px 8px; border-bottom: 1px solid #ECEAE4; border-right: 1px solid #ECEAE4; }
+  th { background: #F4F2EC; color: #5E5C55; font-weight: 400; text-align: left; vertical-align: bottom;
+       cursor: pointer; user-select: none; line-height: 1.3; }
+  th:hover { color: #1C1C1A; }
+  th .ar { margin-left: 4px; font-size: 11px; }
+  th.num, td.num { text-align: right; white-space: nowrap; }
+  td.text { min-width: 0; }
+  td:first-child, th:first-child { position: sticky; left: 0; background: #FAF9F6; z-index: 1; white-space: nowrap; }
+  th:first-child { background: #F4F2EC; }
+  td.bar { min-width: 90px; }
+  .b { display: flex; align-items: center; gap: 8px; }
+  .t { flex: 1; height: 8px; background: #EEECE6; border-radius: 4px; overflow: hidden; }
+  .f { height: 100%; border-radius: 4px; }
+  .b span { min-width: 40px; text-align: right; font-size: 13px; white-space: nowrap; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover td { background: #F3F1EA; }
+  tbody tr.sel td { background: #ECE9DF; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap"></div>
+<script>
+(function () {
+  const wrap = document.getElementById('wrap');
+  let cur = -1, asc = true, lastHtml = null;
+
+  function send(type, data) {
+    window.parent.postMessage(Object.assign({isStreamlitMessage: true, type: type}, data), '*');
+  }
+  window.addEventListener('message', function (e) {
+    if (e.data && e.data.type === 'streamlit:render') render(e.data.args);
+  });
+  send('streamlit:componentReady', {apiVersion: 1});
+
+  function sortBy(i, th) {
+    const tb = wrap.querySelector('tbody');
+    asc = (cur === i) ? !asc : th.classList.contains('text');   // numbers start high-to-low
+    cur = i;
+    const key = function (r) { const v = r.cells[i].dataset.v; const n = parseFloat(v); return isNaN(n) ? v : n; };
+    const rows = Array.from(tb.rows);
+    rows.sort(function (a, b) { const x = key(a), y = key(b); return (x > y ? 1 : x < y ? -1 : 0) * (asc ? 1 : -1); });
+    rows.forEach(function (r) { tb.appendChild(r); });
+    wrap.querySelectorAll('th .ar').forEach(function (a) { a.textContent = ''; });
+    th.querySelector('.ar').textContent = asc ? '▲' : '▼';
+  }
+
+  function fit() {   // grow the frame to the table's real height: no inner scrollbar, all rows visible
+    send('streamlit:setFrameHeight', {height: wrap.offsetHeight + 4});
+  }
+  window.addEventListener('resize', fit);
+
+  function render(a) {
+    if (a.html !== lastHtml) {          // keep the user's sort when only the selection changed
+      lastHtml = a.html; cur = -1;
+      wrap.innerHTML = '<table>' + a.html + '</table>';
+      wrap.querySelectorAll('th').forEach(function (th) {
+        th.onclick = function () { sortBy(+th.dataset.i, th); };
+      });
+      wrap.querySelectorAll('tbody tr').forEach(function (tr) {
+        tr.onclick = function () {
+          send('streamlit:setComponentValue', {value: {district: tr.dataset.pick, t: Date.now()}, dataType: 'json'});
+        };
+      });
+    }
+    wrap.querySelectorAll('tbody tr').forEach(function (tr) {
+      tr.classList.toggle('sel', tr.dataset.pick === a.selected);
+    });
+    fit();
+  }
+})();
+</script>
+</body>
+</html>

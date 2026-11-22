@@ -9,6 +9,7 @@
 <head>
 <meta charset="utf-8">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.14.0/dist/maplibre-gl.css">
+<link rel="stylesheet" href="https://api.tiles.mapbox.com/mapbox-gl-js/v1.13.0/mapbox-gl.css">
 <script src="https://cdn.jsdelivr.net/npm/@deck.gl/jupyter-widget@9.3.2/dist/index.js"></script>
 <style>
   html, body { margin: 0; padding: 0; overflow: hidden; background: #F7F6F2;
@@ -25,6 +26,8 @@
             font-weight: 700; font-size: 13px; color: #111;
             background: rgba(255,255,255,.88); padding: 1px 6px; border-radius: 4px; border: 1px solid #111; }
   .mlabel.main { z-index: 6; background: #111; color: #fff; font-size: 14px; }
+  .mlabel.small { z-index: 3; font-size: 11px; font-weight: 600; background: none; border: 0; padding: 0;
+                  text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 2px #fff; }
 </style>
 </head>
 <body>
@@ -47,9 +50,8 @@
   const hint = document.createElement('div'); hint.className = 'mhint'; el.appendChild(hint);
   function setHint() {
     hint.textContent = active
-      ? 'ใช้สองนิ้วเลื่อนแผนที่ได้ · จีบนิ้วหรือ Ctrl+เลื่อน = ซูม · เลื่อนเมาส์ออกเพื่อเลื่อนหน้า'
-      : (args.clickable ? 'คลิกแผนที่เพื่อเลื่อนด้วยสองนิ้ว แล้วคลิกเขตเพื่อเลือก · ' : 'คลิกแผนที่เพื่อเลื่อนด้วยสองนิ้ว · ')
-        + 'จีบนิ้วหรือ Ctrl+เลื่อน = ซูม';
+      ? 'ใช้สองนิ้วเลื่อนแผนที่ · จีบนิ้วเพื่อซูม'
+      : (args.clickable ? 'คลิกเขตเพื่อเลือก · ' : '') + 'คลิกแผนที่ก่อนจึงเลื่อนด้วยสองนิ้วได้';
   }
   el.addEventListener('mouseleave', function () { active = false; setHint(); });
 
@@ -60,7 +62,10 @@
   z.children[1].onclick = function (e) { e.stopPropagation(); const v = vp(); if (v) zoomAt(v.width / 2, v.height / 2, -1); };
 
   // ---- view helpers ----
-  function vp() { return deck && deck.getViewports()[0]; }
+  function vp() {   // getViewports() asserts until deck.gl has finished starting up
+    if (!deck || !deck.isInitialized) return null;
+    try { return deck.getViewports()[0] || null; } catch (e) { return null; }
+  }
   function go(cx, cy, zoom) {
     const v = vp(); if (!v) return;
     const [lng, lat] = v.unproject([cx, cy]);
@@ -91,17 +96,25 @@
   function setLabels(list) {
     labels.forEach(function (l) { l.d.remove(); });
     labels = (list || []).map(function (l) {
-      const d = document.createElement('div'); d.className = l.main ? 'mlabel main' : 'mlabel';
+      const d = document.createElement('div'); d.className = 'mlabel' + (l.main ? ' main' : l.small ? ' small' : '');
       d.textContent = l.text; el.appendChild(d);
       return {d: d, pos: [l.lon, l.lat]};
     });
     placeLabels();
   }
+  // labels come in priority order (selected district first); a label that would overlap one already
+  // placed is hidden, so zooming in reveals more names
   function placeLabels() {
     const v = vp(); if (!v) return;
+    const boxes = [];
     labels.forEach(function (l) {
       const [x, y] = v.project(l.pos);
       l.d.style.left = x + 'px'; l.d.style.top = y + 'px';
+      const w = l.d.offsetWidth, h = l.d.offsetHeight;
+      const b = [x - w / 2 - 2, y - h / 2 - 1, x + w / 2 + 2, y + h / 2 + 1];
+      const hit = boxes.some(function (o) { return b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]; });
+      l.d.style.visibility = hit ? 'hidden' : 'visible';
+      if (!hit) boxes.push(b);
     });
   }
 
@@ -112,17 +125,21 @@
       const v = k in p ? p[k] : o[k];
       return v === undefined || v === null ? '' : String(v);
     });
-    return {html: html, style: {fontFamily: 'inherit', fontSize: '13px', padding: '6px 9px', borderRadius: '6px'}};
+    // near the right edge, open the tooltip to the left so it is not cut off
+    const right = info.x > el.clientWidth - 240;
+    return {html: html, style: {fontFamily: 'inherit', fontSize: '13px', padding: '6px 9px', borderRadius: '6px',
+                                maxWidth: '220px', whiteSpace: 'normal', marginLeft: right ? '-236px' : '0'}};
   }
 
   function onClick(info) {
-    if (!active) { active = true; setHint(); return; }  // first click only wakes the map
+    active = true; setHint();
     const p = info.object && info.object.properties;
     if (args.clickable && p && p.district && p.district !== args.selected) {
       send('streamlit:setComponentValue', {value: {district: p.district, t: Date.now()}, dataType: 'json'});
     }
   }
 
+  let focusId = null;
   function render(a) {
     args = a;
     document.getElementById('map').style.height = a.height + 'px';
@@ -139,6 +156,14 @@
       viewId = a.view_id;
       updateDeck(spec, deck);
       deck.setProps(extra);
+    }
+    // zoom to the selected district once each time the selection changes
+    if (a.focus && a.focus.id !== focusId) {
+      focusId = a.focus.id;
+      if (a.focus.lon !== undefined) {
+        deck.setProps({initialViewState: {longitude: a.focus.lon, latitude: a.focus.lat, zoom: a.focus.zoom,
+                                          pitch: 0, bearing: 0, transitionDuration: 600}});
+      }
     }
     setHint();
     setLabels(a.labels);
