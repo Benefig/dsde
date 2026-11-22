@@ -23,7 +23,8 @@ lakehouse_notebooks/
 └── gold/           analysis-ready tables, built from silver and other gold only
     ├── 06_gold_co2_by_vehicle_class_T13          emission factor per vehicle class
     ├── 09_gold_carbon_balance_tiers_T13          district x vehicle class emission, net carbon, tiers, planting need
-    └── 11_gold_dashboard_tables_T31              the 3 tables the Streamlit dashboard reads + CSV snapshots in dashboard/data/
+    ├── 11_gold_dashboard_tables_T31              the 3 tables the Streamlit dashboard reads + CSV snapshots in dashboard/data/
+    └── 13_gold_priority_score                    priority score Pd (net CO2 per km2, green per person, offset) and urgency level 1-5
 ```
 
 ## Dependencies (run the left side first)
@@ -39,6 +40,7 @@ lakehouse_notebooks/
 | `gold/11` | `traffic/04`, `green_area/02`, `cctv/01`, `cctv/07` (silver only) |
 | `setup/12` | everything (read-only summary; last step of `run_pipeline.py`) |
 | `gold/09` | `gold/06`, `cctv/07`, `traffic/04`, `green_area/02`, `geo/08` |
+| `gold/13` | `gold/09`, `green_area/02` |
 
 ## Run it all
 

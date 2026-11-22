@@ -28,8 +28,11 @@ CITY_VIEW = {"lon": 100.6, "lat": 13.74, "zoom": 9.6}
 # One severity scale for every view, worst first. The second set avoids red-green pairs.
 SEVERITY = {
     "ปกติ": ["#C62828", "#EF6C00", "#F3C969", "#2E7D32"],
-    "ตาบอดสี": ["#B2182B", "#F4A582", "#92C5DE", "#2166AC"],
+    # colour-blind set: different hues AND clearly different lightness (darkest = most severe),
+    # so the levels also separate for people who see no colour at all
+    "ตาบอดสี": ["#67001F", "#D6604D", "#92C5DE", "#D1E5F0"],
 }
+SHAPE = {1: "triangle-up", 2: "diamond", 3: "circle", 4: "square"}   # scatter: a shape per level
 TIER_SHORT = {1: "วิกฤต", 2: "สูง", 3: "ปานกลาง", 4: "ดี"}
 TIER_MEANS = {1: "รถปล่อย CO2 มาก และต้นไม้น้อย", 2: "รถปล่อย CO2 มาก แต่ต้นไม้พอ",
               3: "รถปล่อย CO2 ปานกลาง", 4: "ต้นไม้ดูดซับได้มากกว่าที่รถปล่อย"}
@@ -73,46 +76,156 @@ def thai_key(name):
 
 
 st.set_page_config(page_title="คาร์บอนกับพื้นที่สีเขียว 50 เขต", layout="wide")
+
+
+@alt.theme.register("greener", enable=True)
+def _greener_theme():
+    return alt.theme.ThemeConfig({"config": {
+        "font": "Sarabun", "view": {"stroke": None},
+        "axis": {"labelFont": "Sarabun", "titleFont": "Anuphan", "labelColor": "#555555", "titleColor": "#111111",
+                 "titleFontWeight": 500, "titleFontSize": 13, "labelFontSize": 12, "gridColor": "#EEF1EF",
+                 "domainColor": "#D5D5D5", "tickColor": "#D5D5D5"},
+        "legend": {"labelFont": "Sarabun", "titleFont": "Anuphan"},
+        "text": {"font": "Anuphan"}, "background": "#FFFFFF"}})
+
 st.markdown(
     """
 <style>
-.block-container { padding-top: 3.4rem; }
-.page-title { font-size: 1.5rem; font-weight: 700; line-height: 1.4; margin: 0;
-  font-family: "Sukhumvit Set", Thonburi, "Noto Sans Thai", "Leelawadee UI", "Source Sans", sans-serif; }
-.sub { color: #5E5C55; font-size: .85rem; margin: 0 0 .5rem; }
+/* ---------- design tokens: look and tones follow greener.bangkok.go.th ----------
+   white page, white navbar with a soft shadow, mint hero band, BMA green for accents,
+   Anuphan for headings / navigation / buttons, Sarabun for text, black pill buttons, 20px cards */
+@import url("https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap");
+:root {
+  --green: #00744B; --green-dark: #005A3A; --mint: #73E8A5; --mint-soft: #E6FAEE; --mint-line: #C9F2DA;
+  --ink: #111111; --muted: #555555; --line: #E4E8E6; --page: #FFFFFF; --soft: #F5F8F6;
+  --radius: 20px; --shadow: 0 4px 18px rgba(17, 17, 17, .06);
+  --head: "Anuphan", "Sarabun", "Sukhumvit Set", sans-serif; --body: "Sarabun", "Sukhumvit Set", Thonburi, sans-serif;
+  --title-h: 3.6rem; --tabs-h: 3rem;
+}
+html, body, [data-testid="stAppViewContainer"], [data-testid="stMarkdownContainer"], input, textarea,
+[data-baseweb="select"], [data-testid="stCaptionContainer"] { font-family: var(--body); }
+[data-testid="stIconMaterial"] { font-family: "Material Symbols Rounded" !important; }
+h1, h2, h3, h4, [data-testid="stHeading"] *, button, button p, [role="tab"], [role="tab"] p, label, label p,
+.page-title, .hero, .kpi .lb, .kpi .v, .panel h3, .panel .badge, .legend, .footer b {
+  font-family: var(--head) !important; }
+[data-testid="stHeading"] h2, [data-testid="stHeading"] h3 { color: var(--ink); font-weight: 600; letter-spacing: -.01em; }
+[data-testid="stCaptionContainer"], .sub { color: var(--muted); }
+[data-testid="stVerticalBlock"] { gap: .75rem; }
+.block-container { padding-top: 0; max-width: 1240px; }
+[data-testid="stHeader"] { display: none; }   /* empty strip above the navbar */
+
+/* ---------- navbar: row 1 = title, row 2 = tabs with search and colour-blind switch; both stay on top ---------- */
+.nav-row { --bleed: 100vmax; }
+[data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > :has(.page-title) {
+  position: sticky; top: 0; z-index: 999992; background: #FFFFFF; height: var(--title-h);
+  display: flex; align-items: center;
+  box-shadow: 0 0 0 100vmax #FFFFFF; clip-path: inset(0 -100vmax); }        /* white bar across the full width */
+.page-title { margin: 0; font-size: 1.4rem !important; font-weight: 600; line-height: 1.3; color: var(--green);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.01em; }
+.page-title .tag { font-size: .8rem; font-weight: 500; color: var(--ink); background: var(--mint); border-radius: 999px;
+  padding: 2px 10px; margin-left: 10px; vertical-align: 3px; }
+[data-testid="stTabs"] [role="tablist"] {
+  position: sticky; top: var(--title-h); z-index: 999991; background: #FFFFFF; height: var(--tabs-h);
+  align-items: center; gap: 1.6rem; border-bottom: 1px solid var(--line);
+  box-shadow: 0 0 0 100vmax #FFFFFF, 0 10px 14px -12px rgba(0, 0, 0, .18); clip-path: inset(0 -100vmax -30px); }
+[role="tab"] p { font-size: 1rem !important; font-weight: 500; color: var(--ink); }
+[role="tab"][aria-selected="true"] p { color: var(--green); font-weight: 600; }
+[data-baseweb="tab-highlight"] { background: var(--green) !important; height: 3px !important; border-radius: 3px; }
+[data-baseweb="tab-border"] { display: none; }
+/* the controls row is drawn on top of the tab bar: it takes no height of its own */
+[data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > :has(.nav-ctl) {
+  position: sticky; top: var(--title-h); z-index: 999993; height: var(--tabs-h);
+  margin-bottom: calc(-1 * var(--tabs-h) - .75rem); pointer-events: none; }
+[data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > :has(.nav-ctl) [data-testid="stColumn"] > * { pointer-events: auto; }
+[data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > :has(.nav-ctl) [data-testid="stHorizontalBlock"] { height: var(--tabs-h); align-items: center; }
+[data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > :has(.nav-ctl) [data-testid="stCheckbox"] { display: flex; align-items: center; justify-content: flex-end; }
+[data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > :has(.nav-ctl) [data-testid="stCheckbox"] label { white-space: nowrap; }
+[data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > :has(.nav-ctl) [data-baseweb="select"] > div { min-height: 2.3rem; }
+[data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > :has(.nav-ctl) button { min-height: 2.3rem; padding-top: 0; padding-bottom: 0; }
+@media (max-width: 640px) {   /* phones: controls get their own row, only the tab bar stays on top */
+  [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > :has(.page-title),
+  [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > :has(.nav-ctl) {
+    position: static; height: auto; margin-bottom: 0; clip-path: none; box-shadow: none; }
+  [data-testid="stTabs"] [role="tablist"] { top: 0; gap: 1rem; }
+  .page-title { white-space: normal; font-size: 1.15rem !important; } }
+
+/* ---------- controls: pill shapes like the site's buttons ---------- */
+[data-baseweb="select"] > div { border-radius: 999px !important; background: #FFFFFF !important; border-color: #CFCFCF !important; }
+[data-baseweb="select"] > div:hover { border-color: var(--ink) !important; }
+[data-testid="stTextInputRootElement"], [data-testid="stTextInputRootElement"] > div { border-radius: 999px !important; background: #FFFFFF; }
+[data-testid="stBaseButton-secondary"], [data-testid="stDownloadButton"] button {
+  border-radius: 999px !important; border: 1.5px solid var(--ink) !important; background: #FFFFFF !important;
+  color: var(--ink) !important; font-weight: 600; }
+[data-testid="stBaseButton-secondary"]:hover:not(:disabled), [data-testid="stDownloadButton"] button:hover {
+  background: var(--ink) !important; color: #FFFFFF !important; }
+[data-testid="stBaseButton-secondary"]:disabled { border-color: #D8D8D8 !important; color: #A8A8A8 !important; }
+/* view switch: black pill for the chosen view (the site's main button) */
+[data-testid="stButtonGroup"] button { border-radius: 999px !important; font-weight: 500; }
+.st-key-view [data-testid="stButtonGroup"] { gap: 6px; flex-wrap: wrap; }
+.st-key-view button { border: 1.5px solid var(--ink) !important; background: #FFFFFF !important; color: var(--ink) !important;
+  padding: 4px 16px !important; min-height: 2.2rem; }
+.st-key-view button[kind="segmented_controlActive"], .st-key-view button[aria-checked="true"],
+.st-key-view button[aria-pressed="true"] { background: var(--ink) !important; color: #FFFFFF !important; }
+.st-key-view button p, .st-key-view button [data-testid="stMarkdownContainer"] { color: inherit !important; font-weight: 600; }
+[data-testid="stCheckbox"] label p { font-weight: 500; }
+
+/* ---------- hero band (mint, like the site's section headers) ---------- */
+.hero { background: var(--mint); border-radius: var(--radius); padding: 1.1rem 1.4rem 1.2rem; margin: .4rem 0 .2rem;
+  font-size: 1.55rem; font-weight: 500; line-height: 1.45; color: var(--ink); letter-spacing: -.01em; }
+.hero b { font-weight: 700; }
+.hero .small { display: block; font-family: var(--body); font-size: .95rem; font-weight: 400; margin-top: .25rem; color: #1F3A2D; }
+.hero .tip { color: var(--ink); }
 .lead { font-size: 1.15rem; margin: .1rem 0 .2rem; }
-[data-testid="stVerticalBlock"] { gap: .6rem; }
-.strip { display: flex; flex-wrap: wrap; gap: 6px 22px; padding: 8px 12px; background: #FFFFFF;
-         border: 1px solid #E3E1DA; border-radius: 10px; margin-bottom: .6rem; font-size: .85rem; color: #5E5C55; }
-.strip b { color: #1C1C1A; font-size: 1.05rem; margin-right: 4px; }
-.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin: .4rem 0 .8rem; }
-.kpi { background: #FFFFFF; border: 1px solid #E3E1DA; border-radius: 10px; padding: 8px 12px; }
-.kpi .lb { font-size: .8rem; color: #5E5C55; line-height: 1.35; }
-.kpi .v { font-size: 1.35rem; font-weight: 700; line-height: 1.25; margin-top: 2px; }
-.kpi .u { font-size: .76rem; color: #5E5C55; }
-.tip { position: relative; display: inline-block; margin-left: 4px; color: #1F5C43; cursor: help; outline: none; }
-.tip .box { display: none; position: absolute; left: -8px; top: 1.5em; z-index: 50; width: 240px; padding: 8px 10px;
-            background: #1C1C1A; color: #FFFFFF; border-radius: 6px; font-size: .8rem; line-height: 1.45; font-weight: 400; }
-.tip.r .box { left: auto; right: -8px; max-width: 80vw; }
-.tip:hover .box, .tip:focus .box { display: block; }
+
+/* ---------- cards ---------- */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: .4rem 0 .8rem; }
+.kpi { background: #FFFFFF; border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow); }
+.kpi .lb { font-size: .85rem; font-weight: 500; color: var(--muted); line-height: 1.35; }
+.kpi .v { font-size: 1.7rem; font-weight: 600; line-height: 1.2; margin-top: 4px; color: var(--ink); letter-spacing: -.01em; }
+.kpi .u { font-size: .8rem; color: var(--muted); }
 .kpis.k6 { grid-template-columns: repeat(3, 1fr); }
 @media (min-width: 1100px) { .kpis.k6 { grid-template-columns: repeat(6, 1fr); } }
 @media (max-width: 520px) { .kpis.k6 { grid-template-columns: repeat(2, 1fr); } }
-.panel.how { margin-top: 12px; border-top-width: 1px; padding-top: 10px; }
-.panel.how .row { font-size: .82rem; }
-/* the legend chips wrap onto a second line instead of being cut off */
-[class*="st-key-hl_"] [data-testid="stButtonGroup"], [class*="st-key-hl_"] [data-testid="stButtonGroup"] > div { flex-wrap: wrap; }
-[class*="st-key-hl_"] { overflow: visible; }
-.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-size: .82rem; color: #45443F; margin: 6px 0 2px; }
-.legend .sw { display: inline-block; width: 14px; height: 14px; border-radius: 3px; margin-right: 5px; vertical-align: -2px; border: 1px solid rgba(0,0,0,.12); }
-.panel { background: #FFFFFF; border: 1px solid #E3E1DA; border-top: 5px solid var(--c); border-radius: 10px; padding: 12px 14px; }
-.panel h3 { margin: 0 0 4px; font-size: 1.25rem; }
-.panel .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; background: var(--c); color: #fff; font-size: .8rem; }
-.panel .row { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid #EEECE5; font-size: .88rem; }
+.strip { display: flex; flex-wrap: wrap; gap: 6px 22px; padding: 10px 14px; background: #FFFFFF; border: 1px solid var(--line);
+  border-radius: var(--radius); margin-bottom: .6rem; font-size: .85rem; color: var(--muted); box-shadow: var(--shadow); }
+.strip b { color: var(--ink); font-size: 1.05rem; margin-right: 4px; }
+.panel { background: #FFFFFF; border: 1px solid var(--line); border-top: 6px solid var(--c); border-radius: var(--radius);
+  padding: 16px 18px; box-shadow: var(--shadow); }
+.panel h3 { margin: 0 0 6px; font-size: 1.35rem; font-weight: 600; }
+.panel .badge { display: inline-block; padding: 2px 12px; border-radius: 999px; background: var(--c); color: #fff; font-size: .8rem; font-weight: 600; }
+.panel .row { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid #EEF1EF; font-size: .9rem; }
+.panel .row:last-of-type { border-bottom: 0; }
 .panel .row span:last-child { font-weight: 600; text-align: right; }
-.panel .cmp { display: block; font-weight: 400; color: #5E5C55; font-size: .76rem; }
-.panel .todo { margin-top: 8px; font-size: .88rem; }
-.action { background: #FFFFFF; border-left: 4px solid var(--c); border-radius: 6px; padding: 8px 12px; margin: 0 0 12px; }
+.panel .cmp { display: block; font-weight: 400; color: var(--muted); font-size: .78rem; }
+.panel .todo { margin-top: 10px; font-size: .9rem; background: var(--mint-soft); border-radius: 12px; padding: 8px 12px; }
+.panel.how { margin-top: 14px; border-top: 1px solid var(--line); background: var(--soft); box-shadow: none; }
+.panel.how h3 { font-size: 1.05rem !important; }
+.panel.how .row { font-size: .84rem; border-bottom-color: #E6ECE8; }
+.action { background: var(--mint-soft); border-left: 6px solid var(--c); border-radius: 14px; padding: 12px 16px; margin: 0 0 12px; }
+/* the map and other custom frames get the same rounded corners */
+iframe[title*="deck_map"], iframe[title*="pick_table"] { border-radius: var(--radius); }
+[data-testid="stArrowVegaLiteChart"], [data-testid="stVegaLiteChart"] { background: #FFFFFF; border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 10px 8px 4px; box-shadow: var(--shadow); }
+[data-testid="stDataFrame"] { border-radius: 14px; overflow: hidden; }
+[data-testid="stAlert"] { border-radius: 14px; }
+
+/* ---------- small things ---------- */
+.tip { position: relative; display: inline-block; margin-left: 4px; color: var(--green); cursor: help; outline: none; }
+.tip .box { display: none; position: absolute; left: -8px; top: 1.6em; z-index: 50; width: 260px; padding: 10px 12px;
+  background: var(--ink); color: #FFFFFF; border-radius: 12px; font-family: var(--body); font-size: .82rem; line-height: 1.5;
+  font-weight: 400; letter-spacing: 0; box-shadow: 0 8px 24px rgba(0,0,0,.2); }
+.tip.r .box { left: auto; right: -8px; max-width: 80vw; }
+.tip:hover .box, .tip:focus .box { display: block; }
+/* legend chips: white pills that wrap */
+[class*="st-key-hl_"] [data-testid="stButtonGroup"], [class*="st-key-hl_"] [data-testid="stButtonGroup"] > div { flex-wrap: wrap; gap: 6px; }
+[class*="st-key-hl_"] { overflow: visible; }
+[class*="st-key-hl_"] button { background: #FFFFFF !important; border: 1px solid #D5D5D5 !important; }
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-size: .85rem; color: var(--ink); margin: 6px 0 2px; }
+.legend .sw { display: inline-block; width: 14px; height: 14px; border-radius: 4px; margin-right: 5px; vertical-align: -2px; border: 1px solid rgba(0,0,0,.12); }
+.footer { margin-top: 2.5rem; padding: 1.1rem 0 .6rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .85rem;
+  text-align: center; }
+.footer b { color: var(--green); font-weight: 600; margin-right: .5rem; }
+.footer .dot { margin: 0 .5rem; }
 /* Streamlit's empty search result says "No results": show it in Thai */
 [data-testid="stSelectboxVirtualDropdown"] [role="option"][style*="display: contents"] > span { font-size: 0; }
 [data-testid="stSelectboxVirtualDropdown"] [role="option"][style*="display: contents"] > span::after {
@@ -302,39 +415,39 @@ if "district" not in st.session_state:
     qp = st.query_params.get("district")
     st.session_state["district"] = qp if qp in names else None
 
-# ---------- sidebar ----------
+emis_total, seq_total = df["emission_t_year"].sum(), df["sequestration_t_year"].sum()
+
+# ---------- navbar: title, district search, colour-blind switch (sticky together with the tab bar) ----------
+st.markdown('<div class="page-title" role="heading" aria-level="1">คาร์บอนจากรถกับพื้นที่สีเขียว 50 เขตกรุงเทพฯ</div>',
+            unsafe_allow_html=True)
+# drawn over the right side of the tab bar (see .nav-ctl in the CSS); the first column is the space the tabs use
+c_gap, c_search, c_clear, c_cvd = st.columns([4.2, 2.6, 0.9, 1.5], vertical_alignment="center", gap="small")
+c_gap.markdown('<span class="nav-ctl"></span>', unsafe_allow_html=True)
 # a selectbox filters its list while you type, so it works as a live search box
-district = st.sidebar.selectbox(
-    "ค้นหาเขต", names, index=None, key="district", placeholder="พิมพ์ชื่อเขต เช่น บาง",
-    help="พิมพ์แล้วรายชื่อเขตที่ตรงจะขึ้นทันที หรือคลิกเขตบนแผนที่ กราฟ หรือตารางก็ได้",
+district = c_search.selectbox(
+    "ค้นหาเขต", names, index=None, key="district", placeholder="ค้นหาเขต เช่น บาง", label_visibility="collapsed",
 )
 picked = district or None
-# always shown (disabled when nothing is picked) so the sidebar does not jump
-st.sidebar.button("ดูทั้ง 50 เขต", on_click=clear_district, icon=":material/close:", disabled=not picked)
+# always shown (disabled when nothing is picked) so the navbar does not jump
+c_clear.button("ล้าง", on_click=clear_district, icon=":material/close:", disabled=not picked, width="stretch",
+               help="ล้างเขตที่เลือก กลับไปดูทั้ง 50 เขต")
+cvd = c_cvd.toggle("โหมดตาบอดสี", key="cvd")
+SEV = SEVERITY["ตาบอดสี" if cvd else "ปกติ"]
 if picked:
     st.query_params["district"] = picked
 elif "district" in st.query_params:
     del st.query_params["district"]
-cvd = st.sidebar.toggle("สีสำหรับคนตาบอดสี", key="cvd")
-SEV = SEVERITY["ตาบอดสี" if cvd else "ปกติ"]
-st.sidebar.divider()
-st.sidebar.caption(
-    f"""นับรถ {period} · {T["silver.traffic_count"]["intersection_key"].nunique()} ทางแยก  
-ค่าประมาณ ใช้เทียบระหว่างเขต""")
-
-emis_total, seq_total = df["emission_t_year"].sum(), df["sequestration_t_year"].sum()
-
-st.markdown('<div class="page-title" role="heading" aria-level="1">คาร์บอนจากรถกับพื้นที่สีเขียว 50 เขตกรุงเทพฯ</div>',
-            unsafe_allow_html=True)
 tab_map, tab_cmp, tab_dist, tab_src = st.tabs(["แผนที่", "เปรียบเทียบ", "รายเขต", "ที่มาข้อมูล"])
 
 # ---------- tab 1: map ----------
 with tab_map:
     st.markdown(
-        f'<div class="lead">รถปล่อย CO2 <b>{tons(emis_total)} ตันต่อปี</b> ต้นไม้ดูดซับได้แค่ <b>{seq_total / emis_total:.1%}</b>'
+        f'<div class="hero">รถในกรุงเทพฯ ปล่อย CO2 <b>{tons(emis_total)} ตันต่อปี</b> '
+        f'แต่ต้นไม้ดูดซับได้แค่ <b>{seq_total / emis_total:.1%}</b>'
         + tip(f"ต้องมีต้นไม้มากกว่าตอนนี้ราว {emis_total / seq_total:,.0f} เท่าจึงจะดูดซับได้หมด · "
               "ค่าประมาณจากการนับรถช่วง 7-19 น. และค่า CO2 เฉลี่ยของรถแต่ละประเภท ใช้เทียบระหว่างเขต ไม่ใช่ค่าที่วัดได้จริง "
               "· จำนวนจักรยานยนต์ประมาณจากกล้อง CCTV 100 ตัว · พื้นที่สีเขียวจาก Rocket Media Lab ปี 2568")
+        + f'<span class="small">ต้องมีต้นไม้มากกว่าตอนนี้ราว {emis_total / seq_total:,.0f} เท่า จึงจะดูดซับได้ทัน</span>'
         + '</div>', unsafe_allow_html=True)
 
     if hasattr(st, "segmented_control"):
@@ -377,8 +490,8 @@ with tab_map:
         f'.st-key-{hl_key} button[data-variant="pills"]:nth-of-type({i + 1})::before {{ content: ""; display: inline-block; '
         f'width: 13px; height: 13px; border-radius: 3px; margin-right: 7px; background: {SEV[s]}; flex: none; }}'
         for i, s in enumerate(opts))
-    css += (f'.st-key-{hl_key} button[aria-pressed="true"] {{ border: 2px solid #1C1C1A !important; '
-            f'background: #E6E3DA !important; font-weight: 600; color: #1C1C1A !important; }}'
+    css += (f'.st-key-{hl_key} button[aria-pressed="true"] {{ border: 2px solid #00744B !important; '
+            f'background: #E6FAEE !important; font-weight: 600; color: #111111 !important; }}'
             f'.st-key-{hl_key}:has(button[aria-pressed="true"]) button[aria-pressed="false"] {{ opacity: .45; }}')
     st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
 
@@ -398,8 +511,7 @@ with tab_map:
     layers = [pdk.Layer(
         "GeoJsonLayer", polygons(geo, style),
         get_fill_color="properties.fill_rgb", get_line_color="properties.line_rgb",
-        get_line_width=0, line_width_min_pixels=1, pickable=True, auto_highlight=True,
-        highlight_color=[0, 0, 0, 40],
+        get_line_width=0, line_width_min_pixels=1, pickable=True, auto_highlight=False,
     )]
     if hl:
         layers.append(pdk.Layer("GeoJsonLayer", polygons(geo, style[on]), filled=False,
@@ -457,7 +569,7 @@ with tab_map:
             st.markdown(
                 f'<div class="panel" style="--c:{c}"><h3>เขต{html.escape(picked)}</h3>'
                 f'<span class="badge">{tier_label(r["tier"])}</span> '
-                f'<span style="font-size:.85rem;color:#5E5C55">CO2 ต่อพื้นที่สูงเป็นอันดับ {r["priority_rank"]} จาก 50</span>'
+                f'<span style="font-size:.85rem;color:#4F6158">CO2 ต่อพื้นที่สูงเป็นอันดับ {r["priority_rank"]} จาก 50</span>'
                 f'<div style="font-size:.85rem;margin:6px 0 4px">{TIER_MEANS[int(r["tier"])]}</div>'
                 + row(EXCESS, f'{r["intensity_t_km2_year"]:,.0f}',
                       f'{EXCESS_UNIT} · {vs(r["intensity_t_km2_year"], med["intensity_t_km2_year"])}')
@@ -485,7 +597,7 @@ with tab_map:
     if metric == "ระดับความวิกฤต":
         st.subheader("ตาราง 50 เขต เรียงตาม CO2 ต่อพื้นที่")
         table = style.sort_values("priority_rank")
-        cols = [("district", "เขต", "text", ""), ("priority_rank", "อันดับ", "num", "{:.0f}"),
+        cols = [("priority_rank", "อันดับ", "num", "{:.0f}"), ("district", "เขต", "text", ""),
                 ("intensity_t_km2_year", f"{EXCESS} (ตัน/ตร.กม./ปี)", "bar", "{:,.0f}"),
                 ("tier_th", "ระดับ", "text", ""), ("canopy_pct", "ต้นไม้ปกคลุม (%)", "num", "{:.1f}"),
                 ("emission_t_year", "รถปล่อย (ตัน/ปี)", "num", "{:,.0f}")]
@@ -493,14 +605,14 @@ with tab_map:
         st.subheader("ตาราง 50 เขต เรียงตาม CO2 ต่อคน")
         table = style.sort_values("kg_per_person", ascending=False).assign(
             order=lambda d: range(1, len(d) + 1), level=lambda d: d["sev"].map(lambda v: GROUP_NAME[metric][v]))
-        cols = [("district", "เขต", "text", ""), ("order", "#", "num", "{:.0f}"),
+        cols = [("order", "อันดับ", "num", "{:.0f}"), ("district", "เขต", "text", ""),
                 ("kg_per_person", "CO2 จากรถ (กก. ต่อคน ต่อปี)", "bar", "{:,.0f}"), ("level", "กลุ่ม", "text", ""),
                 ("emission_t_year", "รถปล่อย (ตัน/ปี)", "num", "{:,.0f}"), ("population", "ประชากร", "num", "{:,.0f}")]
     elif metric == "รถบนถนนหลัก":
         st.subheader("ตาราง 50 เขต เรียงตามรถบนถนนหลัก")
         table = style.sort_values("count_vehicles_main_road", ascending=False).assign(
             order=lambda d: range(1, len(d) + 1), level=lambda d: d["sev"].map(lambda v: GROUP_NAME[metric][v]))
-        cols = [("district", "เขต", "text", ""), ("order", "#", "num", "{:.0f}"),
+        cols = [("order", "อันดับ", "num", "{:.0f}"), ("district", "เขต", "text", ""),
                 ("count_vehicles_main_road", "รถบนถนนหลัก (คันต่อแยกต่อวัน)", "bar", "{:,.0f}"),
                 ("level", "กลุ่ม", "text", ""), ("n_intersections", "จำนวนแยกที่สำรวจ", "num", "{:.0f}")]
     else:
@@ -508,7 +620,7 @@ with tab_map:
         table = style.sort_values("green_sqm_per_person").assign(
             order=lambda d: range(1, len(d) + 1), gap=lambda d: d["green_sqm_per_person"] - WHO_GREEN,
             level=lambda d: d["sev"].map(lambda v: GROUP_NAME[metric][v]))
-        cols = [("district", "เขต", "text", ""), ("order", "#", "num", "{:.0f}"),
+        cols = [("order", "อันดับ", "num", "{:.0f}"), ("district", "เขต", "text", ""),
                 ("green_sqm_per_person", "พื้นที่สีเขียว (ตร.ม. ต่อคน)", "bar", "{:.1f}"), ("level", "กลุ่ม", "text", ""),
                 ("gap", "ขาด/เกินเกณฑ์ WHO", "num", "{:+.1f}"), ("population", "ประชากร", "num", "{:,.0f}")]
 
@@ -534,13 +646,14 @@ with tab_cmp:
     d = max(f(c[X].max()) - f(xm), f(xm) - f(c[X].min())) * 1.08      # equal halves in symlog space
     xd = [float(f_inv(f(xm) - d)), float(f_inv(f(xm) + d))]
     ky = max(c[Y].max() / ym, ym / c[Y].min()) * 1.12                    # equal halves on a log axis
+    ky *= 1.45                                       # extra band at the top and bottom for the corner labels (no data there)
     yd = [ym / ky, ym * ky]
     hi_x, lo_y = c[X] > xm, c[Y] < ym
-    bad_bg, good_bg = ("#F4E6E6", "#EAF0EA") if not cvd else ("#F1E7DF", "#ECECEC")
+    bad_bg, good_bg = ("#FBE9E7", "#E6FAEE") if not cvd else ("#F1E7DF", "#ECECEC")
     quads = pd.DataFrame([
         (xd[0], xm, ym, yd[1], "CO2 ต่ำ · ต้นไม้สูง", (~hi_x & ~lo_y).sum(), good_bg, "left", "top"),
-        (xm, xd[1], ym, yd[1], "CO2 สูง · ต้นไม้สูง", (hi_x & ~lo_y).sum(), "#F6F5F1", "right", "top"),
-        (xd[0], xm, yd[0], ym, "CO2 ต่ำ · ต้นไม้ต่ำ", (~hi_x & lo_y).sum(), "#F6F5F1", "left", "bottom"),
+        (xm, xd[1], ym, yd[1], "CO2 สูง · ต้นไม้สูง", (hi_x & ~lo_y).sum(), "#F5F8F6", "right", "top"),
+        (xd[0], xm, yd[0], ym, "CO2 ต่ำ · ต้นไม้ต่ำ", (~hi_x & lo_y).sum(), "#F5F8F6", "left", "bottom"),
         (xm, xd[1], yd[0], ym, "CO2 สูง · ต้นไม้ต่ำ", (hi_x & lo_y).sum(), bad_bg, "right", "bottom"),
     ], columns=["x1", "x2", "y1", "y2", "name", "n", "fill", "align", "baseline"])
     quads["label"] = quads["name"] + " (" + quads["n"].astype(str) + ")"
@@ -557,23 +670,28 @@ with tab_cmp:
                 axis=alt.Axis(values=[0.3, 0.5, 1, 2, 3, 5], format=".1f")), y2="y2",
         color=alt.Color("fill:N", scale=None))
     qlab = alt.layer(*[
-        alt.Chart(quads.iloc[[i]]).mark_text(fontSize=12, fontWeight="bold", color="#45443F",
+        alt.Chart(quads.iloc[[i]]).mark_text(fontSize=12, fontWeight="bold", color="#333333",
                                              align=r.align, baseline=r.baseline,
                                              dx=8 if r.align == "left" else -8, dy=8 if r.baseline == "top" else -8)
         .encode(x=alt.X("tx:Q", scale=xs), y=alt.Y("ty:Q", scale=ys), text="label:N")
         for i, r in enumerate(quads.itertuples())])
     pick = alt.selection_point(name="pick", fields=["district"], on="click")
-    dots = alt.Chart(c).mark_circle(size=110, opacity=1, stroke="#333333", strokeWidth=0.7, cursor="pointer").encode(
+    dots = alt.Chart(c).mark_point(size=120, filled=True, opacity=1, stroke="#333333", strokeWidth=0.7,
+                                   cursor="pointer").encode(
+        shape=alt.Shape("tier_th:N", title="ระดับ",
+                        legend=None, sort=[tier_label(t) for t in present],
+                        scale=alt.Scale(domain=[tier_label(t) for t in present],
+                                        range=[SHAPE[t] for t in present])),
         x=alt.X(f"{X}:Q", scale=xs), y=alt.Y(f"{Y}:Q", scale=ys),
-        color=alt.Color("tier_th:N", title="ระดับ", legend=alt.Legend(orient="bottom", direction="horizontal", symbolStrokeWidth=0), sort=[tier_label(t) for t in present],
+        color=alt.Color("tier_th:N", title="ระดับ", legend=None, sort=[tier_label(t) for t in present],
                         scale=alt.Scale(domain=[tier_label(t) for t in present], range=[SEV[t - 1] for t in present])),
         tooltip=[alt.Tooltip("district:N", title="เขต"), alt.Tooltip("tier_th:N", title="ระดับ"),
                  alt.Tooltip(f"{X}:Q", title=EXCESS, format=",.0f"),
                  alt.Tooltip(f"{Y}:Q", title="ต้นไม้ปกคลุม %", format=".1f")],
     ).add_params(pick)
     rules = alt.Chart(pd.DataFrame({"x": [xm], "y": [ym]}))
-    vx = rules.mark_rule(color="#45443F", strokeDash=[4, 4]).encode(x=alt.X("x:Q", scale=xs))
-    hy = rules.mark_rule(color="#45443F", strokeDash=[4, 4]).encode(y=alt.Y("y:Q", scale=ys))
+    vx = rules.mark_rule(color="#333333", strokeDash=[4, 4]).encode(x=alt.X("x:Q", scale=xs))
+    hy = rules.mark_rule(color="#333333", strokeDash=[4, 4]).encode(y=alt.Y("y:Q", scale=ys))
     sel = alt.Chart(c).transform_filter("datum.selected").mark_text(dy=-14, fontWeight="bold").encode(
         x=alt.X(f"{X}:Q", scale=xs), y=alt.Y(f"{Y}:Q", scale=ys), text="district:N")
     # the level threshold (from gold.model_parameter): right of this line and canopy < 30% = วิกฤต
@@ -588,24 +706,23 @@ with tab_cmp:
         layers_ += [thr.mark_rule(color=SEV[0], strokeWidth=1.5).encode(x=alt.X("x:Q", scale=xs)),
                     thr.mark_text(color=SEV[0], align="left", baseline="top", dx=4, dy=26, fontSize=11)
                     .encode(x=alt.X("x:Q", scale=xs), y=alt.Y("y:Q", scale=ys), text="t:N")]
-    st.altair_chart(alt.layer(*layers_).properties(height=560), width="stretch",
+    st.altair_chart(alt.layer(*layers_).properties(height=560), width="stretch", theme=None,
                     on_select=pick_from_chart, selection_mode="pick", key="cmp_chart")
+    glyph = {1: "▲", 2: "◆", 3: "●", 4: "■"}
+    st.markdown('<div class="legend">' + "".join(
+        f'<span><span style="color:{SEV[t - 1]};font-size:1.05rem;margin-right:4px;'
+        f'-webkit-text-stroke:.6px #333">{glyph[t]}</span>{tier_label(t)}</span>' for t in present) + "</div>",
+        unsafe_allow_html=True)
     st.caption(f"เส้นประ = ค่ากลางของ 50 เขต ({EXCESS} {xm:,.0f} · ต้นไม้ปกคลุม {ym:.1f}%) · "
                f"เส้นแดง = เกณฑ์ระดับวิกฤต ({p67:,.0f}) เขตทางขวาของเส้นเป็นสีแดงเพราะทุกเขตมีต้นไม้ปกคลุมไม่ถึง 30% · "
                "ป้ายมุม = เทียบกับค่ากลาง (ตัวเลขในวงเล็บ = จำนวนเขต) · แกนทั้งสองไม่ใช่สเกลเส้นตรง ระยะห่างจึงไม่เท่ากัน · "
                "คลิกจุดเพื่อเลือกเขต (จุดที่เลือกมีวงดำล้อมรอบ)")
 
 # ---------- tab 3: one district ----------
-def pick_from_tab():
-    st.session_state["district"] = st.session_state["district_tab"]
-
-
 with tab_dist:
   show = picked or df.sort_values("priority_rank")["district"].iloc[0]
-  st.session_state["district_tab"] = show
-  st.selectbox("เลือกเขต", names, key="district_tab", on_change=pick_from_tab)
   if not picked:
-    st.caption(f"ยังไม่ได้เลือกเขต จึงแสดงเขต{show} (CO2 ต่อพื้นที่สูงที่สุด)")
+    st.caption(f"ยังไม่ได้เลือกเขต จึงแสดงเขต{show} (CO2 ต่อพื้นที่สูงที่สุด) · เลือกเขตอื่นได้ที่ช่องค้นหาด้านบน")
   if True:
     row = df.set_index("district").loc[show]
     did = row["district_id"]
@@ -655,7 +772,7 @@ with tab_dist:
     left, right = st.columns([3, 2])
     with left:
         st.markdown('<div class="legend"><span><span class="sw" style="background:#C62828;border-radius:50%"></span>'
-                    'ทางแยกที่สำรวจ (วงใหญ่ = รถมาก)</span><span><span class="sw" style="background:#1E5AC8;'
+                    'ทางแยกที่สำรวจ</span><span><span class="sw" style="background:#1E5AC8;'
                     'border-radius:50%"></span>กล้อง CCTV</span></div>', unsafe_allow_html=True)
         show_deck(
             pdk.Deck(layers=layers, views=map_view(), map_style="light",
@@ -672,17 +789,17 @@ with tab_dist:
                 y=alt.Y("ประเภท:N", sort="-x", title=None), x=alt.X("co2_t_year:Q", title=None),
                 tooltip=["ประเภท", alt.Tooltip("co2_t_year:Q", title="ตันต่อปี", format=",.0f"),
                          alt.Tooltip("share_of_district:Q", title="สัดส่วน", format=".1%")],
-            ).properties(height=230), width="stretch")
+            ).properties(height=230), width="stretch", theme=None)
         band = (td.groupby("time_band")["count_vehicles"].sum() / pd.Series(HOURS)).reindex(list(BANDS))
         n_int = row["n_intersections"] if pd.notna(row["n_intersections"]) and row["n_intersections"] else 1
         band = pd.DataFrame({"ช่วง": list(BANDS.values()), "คันต่อชั่วโมง": band.values / n_int})
         st.markdown("**รถเฉลี่ยต่อชั่วโมงต่อแยก**")
         st.altair_chart(
-            alt.Chart(band).mark_bar(color="#455A64").encode(
+            alt.Chart(band).mark_bar(color="#00744B", cornerRadiusTopLeft=6, cornerRadiusTopRight=6).encode(
                 x=alt.X("ช่วง:N", sort=list(BANDS.values()), title=None, axis=alt.Axis(labelAngle=0)),
                 y=alt.Y("คันต่อชั่วโมง:Q", title=None),
                 tooltip=["ช่วง", alt.Tooltip("คันต่อชั่วโมง:Q", format=",.0f")]).properties(height=170),
-            width="stretch")
+            width="stretch", theme=None)
 
     st.markdown("**ทางแยกในเขตนี้**")
     c_q, c_x = st.columns([6, 1], vertical_alignment="bottom")
@@ -741,3 +858,8 @@ with tab_src:
     st.download_button("ดาวน์โหลดตารางรายเขต (CSV)",
                        df.drop(columns=["lon", "lat"]).to_csv(index=False).encode("utf-8-sig"),
                        "district_priority.csv", "text/csv")
+
+# ---------- footer ----------
+st.markdown(
+    f'<div class="footer"><b>คาร์บอนกับพื้นที่สีเขียว 50 เขต</b>นับรถ {period} · {T["silver.traffic_count"]["intersection_key"].nunique()} ทางแยก'
+    '<span class="dot">·</span>ค่าประมาณ ใช้เทียบระหว่างเขต</div>', unsafe_allow_html=True)

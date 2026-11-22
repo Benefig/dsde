@@ -17,6 +17,7 @@ All pipeline code is in **Jupyter notebooks**, so you can watch the data and the
 | `lakehouse_notebooks/traffic/10_registered_vehicle_mix_check_T10.ipynb` | T10 | Loads the scraped DLT registered-vehicle table (Bangkok) into bronze and silver and builds `gold.vehicle_mix_check`: motorcycles, vans + pickups, buses and trucks per car, DLT fleet vs the CCTV model (plausibility check of the predictions) |
 | `lakehouse_notebooks/geo/08_district_area_bronze_silver_T05.ipynb` | T05 | Loads the scraped district areas (km²) into bronze and `silver.district_area` |
 | `lakehouse_notebooks/gold/09_gold_carbon_balance_tiers_T13.ipynb` | T13 | Gold, district is the key: `district_vehicle_emission` (t CO2/yr per vehicle class), `district_carbon_balance` (emission, sequestration, net, intensity, Tier 1-4, Top 10, planting need) and `model_parameter` (assumptions and thresholds) |
+| `lakehouse_notebooks/gold/13_gold_priority_score.ipynb` | - | Gold priority score from the shared chat "เกณฑ์ประเมิน Net Carbon": `district_priority_score` (Pd = 0.5 I\* + 0.3 G\* + 0.2 O\*, urgency level 1-5, rank) and `priority_score_parameter` (weights, green target, cut-offs). Reads `gold.district_carbon_balance` and `silver.green_area` |
 
 Notebooks sit in a folder named after their **data domain** (see [`lakehouse_notebooks/README.md`](lakehouse_notebooks/README.md)); the number in the file name is the run order.
 
@@ -205,7 +206,7 @@ dsde/
 │   ├── co2_emission/  03_COemit_bronze_silver_T23, 05_co2_class_average_T13
 │   ├── traffic/       04_traffic_density_bronze_silver_T10, 10_registered_vehicle_mix_check_T10
 │   ├── geo/           08_district_area_bronze_silver_T05
-│   └── gold/          06_gold_co2_by_vehicle_class_T13, 09_gold_carbon_balance_tiers_T13
+│   └── gold/          06_gold_co2_by_vehicle_class_T13, 09_gold_carbon_balance_tiers_T13, 11_gold_dashboard_tables_T31, 13_gold_priority_score
 ├── predictions/       (yolo_vehicle_counts.csv: drop-in slot for the model output, README = column contract)
 ├── scrape/Vehicle_Registration/DLT_Registered/ (scrape_dlt_registered.py + raw_output/dlt_registered_vehicles.csv; DLT registered vehicles by type, source for notebook 10)
 ├── scrape/Geo/District_Area/               (scrape_district_area.py + raw_output/district_area.csv, source for notebook 08)
