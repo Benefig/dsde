@@ -62,8 +62,8 @@
   z.children[1].onclick = function (e) { e.stopPropagation(); const v = vp(); if (v) zoomAt(v.width / 2, v.height / 2, -1); };
 
   // ---- view helpers ----
-  function vp() {   // getViewports() asserts until deck.gl has finished starting up
-    if (!deck || !deck.isInitialized) return null;
+  function vp() {   // getViewports() asserts until deck.gl has finished starting up and the container has a size
+    if (!deck || !deck.isInitialized || !el.clientWidth || !el.clientHeight) return null;
     try { return deck.getViewports()[0] || null; } catch (e) { return null; }
   }
   function go(cx, cy, zoom) {
@@ -105,7 +105,7 @@
   // labels come in priority order (selected district first); a label that would overlap one already
   // placed is hidden, so zooming in reveals more names
   function placeLabels() {
-    const v = vp(); if (!v) return;
+    const v = vp(); if (!v || !v.width || !v.height) return;
     const boxes = [];
     labels.forEach(function (l) {
       const [x, y] = v.project(l.pos);
@@ -137,6 +137,20 @@
     if (args.clickable && p && p.district && p.district !== args.selected) {
       send('streamlit:setComponentValue', {value: {district: p.district, t: Date.now()}, dataType: 'json'});
     }
+  }
+
+  let lastW = 0;
+  if (window.ResizeObserver) {
+    new ResizeObserver(function () {
+      const w = el.clientWidth, v = vp();
+      if (v && lastW && w && Math.abs(w - lastW) > 8 && !active && !focusId) {
+        const lng = v.longitude, lat = v.latitude;   // zoom with the width so the same area stays visible
+        deck.setProps({initialViewState: {longitude: lng, latitude: lat, zoom: v.zoom + Math.log2(w / lastW),
+                                          pitch: 0, bearing: 0}});
+      }
+      if (w) lastW = w;
+      placeLabels();
+    }).observe(el);
   }
 
   let focusId = null;

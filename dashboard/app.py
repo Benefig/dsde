@@ -93,7 +93,16 @@ st.markdown(
 .tip { position: relative; display: inline-block; margin-left: 4px; color: #1F5C43; cursor: help; outline: none; }
 .tip .box { display: none; position: absolute; left: -8px; top: 1.5em; z-index: 50; width: 240px; padding: 8px 10px;
             background: #1C1C1A; color: #FFFFFF; border-radius: 6px; font-size: .8rem; line-height: 1.45; font-weight: 400; }
+.tip.r .box { left: auto; right: -8px; max-width: 80vw; }
 .tip:hover .box, .tip:focus .box { display: block; }
+.kpis.k6 { grid-template-columns: repeat(3, 1fr); }
+@media (min-width: 1100px) { .kpis.k6 { grid-template-columns: repeat(6, 1fr); } }
+@media (max-width: 520px) { .kpis.k6 { grid-template-columns: repeat(2, 1fr); } }
+.panel.how { margin-top: 12px; border-top-width: 1px; padding-top: 10px; }
+.panel.how .row { font-size: .82rem; }
+/* the legend chips wrap onto a second line instead of being cut off */
+[class*="st-key-hl_"] [data-testid="stButtonGroup"], [class*="st-key-hl_"] [data-testid="stButtonGroup"] > div { flex-wrap: wrap; }
+[class*="st-key-hl_"] { overflow: visible; }
 .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-size: .82rem; color: #45443F; margin: 6px 0 2px; }
 .legend .sw { display: inline-block; width: 14px; height: 14px; border-radius: 3px; margin-right: 5px; vertical-align: -2px; border: 1px solid rgba(0,0,0,.12); }
 .panel { background: #FFFFFF; border: 1px solid #E3E1DA; border-top: 5px solid var(--c); border-radius: 10px; padding: 12px 14px; }
@@ -177,16 +186,16 @@ def severity_classes(metric, df):
     return sev.astype(int), labels
 
 
-def tip(text):
+def tip(text, right=False):
     """ⓘ with a tooltip that also opens on keyboard focus and tap (a native title does not)."""
-    return f'<span class="tip" tabindex="0">ⓘ<span class="box">{html.escape(text)}</span></span>'
+    return f'<span class="tip{" r" if right else ""}" tabindex="0">ⓘ<span class="box">{html.escape(text)}</span></span>'
 
 
 def kpis(items):
     cards = "".join(f'<div class="kpi"><div class="lb">{label}{tip(h) if h else ""}</div>'
                     f'<div class="v">{value}</div><div class="u">{unit}</div></div>'
                     for label, value, unit, h in items)
-    st.markdown(f'<div class="kpis">{cards}</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="kpis k{len(items)}">{cards}</div>', unsafe_allow_html=True)
 
 
 def tons(x):
@@ -308,8 +317,6 @@ elif "district" in st.query_params:
     del st.query_params["district"]
 cvd = st.sidebar.toggle("สีสำหรับคนตาบอดสี", key="cvd")
 SEV = SEVERITY["ตาบอดสี" if cvd else "ปกติ"]
-if picked:
-    st.sidebar.caption("แชร์เขตนี้ได้ด้วยลิงก์ในแถบที่อยู่ของเบราว์เซอร์")
 st.sidebar.divider()
 st.sidebar.caption(
     f"""นับรถ {period} · {T["silver.traffic_count"]["intersection_key"].nunique()} ทางแยก  
@@ -364,7 +371,7 @@ with tab_map:
     c_leg, c_tip = st.columns([14, 1], vertical_alignment="center")
     hl = c_leg.pills(title, opts, selection_mode="multi", format_func=lab.get, key=hl_key,
                      label_visibility="collapsed") or []
-    c_tip.markdown(tip(legend_help), unsafe_allow_html=True)
+    c_tip.markdown(tip(legend_help, right=True), unsafe_allow_html=True)
     store[hl_key] = list(hl)
     css = "".join(
         f'.st-key-{hl_key} button[data-variant="pills"]:nth-of-type({i + 1})::before {{ content: ""; display: inline-block; '
@@ -462,7 +469,17 @@ with tab_map:
                 + row("รถที่ปล่อย CO2 มากที่สุด", top_cls, "")
                 + f'<div class="todo"><b>ควรทำ:</b> {html.escape(str(r["action_th"]))}</div></div>',
                 unsafe_allow_html=True)
-            st.caption("ดูแผนที่ทางแยกและกราฟของเขตนี้ในแท็บ 'รายเขต'")
+            p67 = float(T["gold.model_parameter"].set_index("name")["value"].get("derived_P67", np.nan))
+            p67_txt = f"{p67:,.0f}" if np.isfinite(p67) else "เกณฑ์ P67"
+            st.markdown(
+                '<div class="panel how" style="--c:#8A8880"><h3 style="font-size:1rem">คิดคะแนนและแบ่งระดับอย่างไร</h3>'
+                f'<div class="row"><span>คะแนน</span><span>{EXCESS}<span class="cmp">= CO2 จากรถ − ที่ต้นไม้ดูดซับ แล้วหารด้วยพื้นที่เขต '
+                'เรียงจากมากไปน้อยเป็นอันดับ</span></span></div>'
+                f'<div class="row"><span>วิกฤต</span><span>มากกว่า {p67_txt} และต้นไม้ปกคลุมไม่ถึง 30%</span></div>'
+                f'<div class="row"><span>สูง</span><span>มากกว่า {p67_txt} แต่ต้นไม้ปกคลุมถึง 30%</span></div>'
+                f'<div class="row"><span>ปานกลาง</span><span>ไม่เกิน {p67_txt}</span></div>'
+                '<div class="row"><span>ดี</span><span>ต้นไม้ดูดซับได้ทัน</span></div></div>',
+                unsafe_allow_html=True)
 
     # table for the current view; bar colour = that row's severity, click a row to pick the district
     if metric == "ระดับความวิกฤต":
@@ -495,7 +512,6 @@ with tab_map:
                 ("green_sqm_per_person", "พื้นที่สีเขียว (ตร.ม. ต่อคน)", "bar", "{:.1f}"), ("level", "กลุ่ม", "text", ""),
                 ("gap", "ขาด/เกินเกณฑ์ WHO", "num", "{:+.1f}"), ("population", "ประชากร", "num", "{:,.0f}")]
 
-    st.caption("คลิกหัวตารางเพื่อเรียง · คลิกแถวเพื่อเลือกเขต · ค้นหาเขตได้ที่ช่องด้านซ้าย")
     # height grows to fit all 50 rows (the component reports its real height)
     _pick_table(html=table_markup(table, cols, table["sev"]), height=46 + 37 * len(table),
                 selected=picked, key="district_table", on_change=pick_from_table, default=None)
@@ -522,12 +538,12 @@ with tab_cmp:
     hi_x, lo_y = c[X] > xm, c[Y] < ym
     bad_bg, good_bg = ("#F4E6E6", "#EAF0EA") if not cvd else ("#F1E7DF", "#ECECEC")
     quads = pd.DataFrame([
-        (xd[0], xm, ym, yd[1], "ปล่อยน้อย · ต้นไม้มาก", (~hi_x & ~lo_y).sum(), good_bg, "left", "top"),
-        (xm, xd[1], ym, yd[1], "ปล่อยมาก · ต้นไม้มาก", (hi_x & ~lo_y).sum(), "#F6F5F1", "right", "top"),
-        (xd[0], xm, yd[0], ym, "ปล่อยน้อย · ต้นไม้น้อย", (~hi_x & lo_y).sum(), "#F6F5F1", "left", "bottom"),
-        (xm, xd[1], yd[0], ym, "ปล่อยมาก · ต้นไม้น้อย", (hi_x & lo_y).sum(), bad_bg, "right", "bottom"),
+        (xd[0], xm, ym, yd[1], "CO2 ต่ำ · ต้นไม้สูง", (~hi_x & ~lo_y).sum(), good_bg, "left", "top"),
+        (xm, xd[1], ym, yd[1], "CO2 สูง · ต้นไม้สูง", (hi_x & ~lo_y).sum(), "#F6F5F1", "right", "top"),
+        (xd[0], xm, yd[0], ym, "CO2 ต่ำ · ต้นไม้ต่ำ", (~hi_x & lo_y).sum(), "#F6F5F1", "left", "bottom"),
+        (xm, xd[1], yd[0], ym, "CO2 สูง · ต้นไม้ต่ำ", (hi_x & lo_y).sum(), bad_bg, "right", "bottom"),
     ], columns=["x1", "x2", "y1", "y2", "name", "n", "fill", "align", "baseline"])
-    quads["label"] = quads["name"] + " · " + quads["n"].astype(str) + " เขต"
+    quads["label"] = quads["name"] + " (" + quads["n"].astype(str) + ")"
     quads["tx"] = np.where(quads["align"] == "left", quads["x1"], quads["x2"])
     quads["ty"] = np.where(quads["baseline"] == "top", quads["y2"], quads["y1"])
 
@@ -535,9 +551,9 @@ with tab_cmp:
     ys = alt.Scale(domain=yd, type="log", nice=False)
     present = [t for t in (1, 2, 3, 4) if (c["tier"] == t).any()]      # legend = levels that exist, same as the map
     bg = alt.Chart(quads).mark_rect().encode(
-        x=alt.X("x1:Q", scale=xs, title=f"{EXCESS} ({EXCESS_UNIT})",
-                axis=alt.Axis(values=[0, 300, 1000, 3000, 10000], format=",.0f")), x2="x2",
-        y=alt.Y("y1:Q", scale=ys, title="ต้นไม้ปกคลุม (% ของพื้นที่เขต)",
+        x=alt.X("x1:Q", scale=xs, title=f"{EXCESS} ({EXCESS_UNIT}) · สเกลบีบ",
+                axis=alt.Axis(values=[300, 1000, 3000, 10000], format=",.0f")), x2="x2",
+        y=alt.Y("y1:Q", scale=ys, title="ต้นไม้ปกคลุม (%) · สเกลลอการิทึม",
                 axis=alt.Axis(values=[0.3, 0.5, 1, 2, 3, 5], format=".1f")), y2="y2",
         color=alt.Color("fill:N", scale=None))
     qlab = alt.layer(*[
@@ -549,7 +565,7 @@ with tab_cmp:
     pick = alt.selection_point(name="pick", fields=["district"], on="click")
     dots = alt.Chart(c).mark_circle(size=110, opacity=1, stroke="#333333", strokeWidth=0.7, cursor="pointer").encode(
         x=alt.X(f"{X}:Q", scale=xs), y=alt.Y(f"{Y}:Q", scale=ys),
-        color=alt.Color("tier_th:N", title="ระดับ", sort=[tier_label(t) for t in present],
+        color=alt.Color("tier_th:N", title="ระดับ", legend=alt.Legend(orient="bottom", direction="horizontal", symbolStrokeWidth=0), sort=[tier_label(t) for t in present],
                         scale=alt.Scale(domain=[tier_label(t) for t in present], range=[SEV[t - 1] for t in present])),
         tooltip=[alt.Tooltip("district:N", title="เขต"), alt.Tooltip("tier_th:N", title="ระดับ"),
                  alt.Tooltip(f"{X}:Q", title=EXCESS, format=",.0f"),
@@ -563,7 +579,10 @@ with tab_cmp:
     # the level threshold (from gold.model_parameter): right of this line and canopy < 30% = วิกฤต
     par = T["gold.model_parameter"].set_index("name")["value"]
     p67 = float(par.get("derived_P67", np.nan))
-    layers_ = [bg, vx, hy, dots, sel, qlab]
+    ring = alt.Chart(c).transform_filter("datum.selected").mark_point(
+        size=380, filled=False, stroke="#111111", strokeWidth=2.5).encode(
+        x=alt.X(f"{X}:Q", scale=xs), y=alt.Y(f"{Y}:Q", scale=ys))
+    layers_ = [bg, vx, hy, qlab, dots, ring, sel]
     if np.isfinite(p67):
         thr = alt.Chart(pd.DataFrame({"x": [p67], "y": [yd[1]], "t": ["เกณฑ์วิกฤต"]}))
         layers_ += [thr.mark_rule(color=SEV[0], strokeWidth=1.5).encode(x=alt.X("x:Q", scale=xs)),
@@ -573,13 +592,20 @@ with tab_cmp:
                     on_select=pick_from_chart, selection_mode="pick", key="cmp_chart")
     st.caption(f"เส้นประ = ค่ากลางของ 50 เขต ({EXCESS} {xm:,.0f} · ต้นไม้ปกคลุม {ym:.1f}%) · "
                f"เส้นแดง = เกณฑ์ระดับวิกฤต ({p67:,.0f}) เขตทางขวาของเส้นเป็นสีแดงเพราะทุกเขตมีต้นไม้ปกคลุมไม่ถึง 30% · "
-               "คลิกจุดเพื่อเลือกเขต")
+               "ป้ายมุม = เทียบกับค่ากลาง (ตัวเลขในวงเล็บ = จำนวนเขต) · แกนทั้งสองไม่ใช่สเกลเส้นตรง ระยะห่างจึงไม่เท่ากัน · "
+               "คลิกจุดเพื่อเลือกเขต (จุดที่เลือกมีวงดำล้อมรอบ)")
 
 # ---------- tab 3: one district ----------
+def pick_from_tab():
+    st.session_state["district"] = st.session_state["district_tab"]
+
+
 with tab_dist:
   show = picked or df.sort_values("priority_rank")["district"].iloc[0]
+  st.session_state["district_tab"] = show
+  st.selectbox("เลือกเขต", names, key="district_tab", on_change=pick_from_tab)
   if not picked:
-    st.caption(f"ยังไม่ได้เลือกเขต จึงแสดงเขต{show} (CO2 ต่อพื้นที่สูงที่สุด) · เลือกเขตอื่นได้ที่ช่องค้นหาด้านซ้าย")
+    st.caption(f"ยังไม่ได้เลือกเขต จึงแสดงเขต{show} (CO2 ต่อพื้นที่สูงที่สุด)")
   if True:
     row = df.set_index("district").loc[show]
     did = row["district_id"]
@@ -594,8 +620,10 @@ with tab_dist:
         ("ต้นไม้ปกคลุม", f"{row['canopy_pct']:.1f}%", "ของพื้นที่เขต · เป้าหมาย 30%", ""),
         ("พื้นที่สีเขียวต่อคน", f"{row['green_sqm_per_person']:.1f}",
          f"ตร.ม. ต่อคน · {row['green_sqm_per_person'] - WHO_GREEN:+.1f} จากเกณฑ์ WHO", ""),
-        ("ต้นไม้ที่ควรปลูกเพิ่ม", f"{row['trees_to_plant_p60']:,.0f}", "ต้น",
-         "จำนวนต้นที่ทำให้ CO2 ที่ต้นไม้ดูดซับไม่ทัน ลดลงมาอยู่ระดับกลางๆ ของกรุงเทพฯ"),
+        ("ต้นไม้ที่ต้องมีเพิ่ม", f"{row['trees_to_plant_p60']:,.0f}", "ต้น · ตัวเลขเปรียบเทียบ ไม่ใช่แผนปลูก",
+         "จำนวนต้นที่ทำให้ CO2 ที่ต้นไม้ดูดซับไม่ทัน ลดลงมาอยู่ระดับกลางๆ ของกรุงเทพฯ"
+         + (f" เขตนี้ต้องการพื้นที่ปกคลุมเพิ่มเท่ากับ {row['canopy_to_add_p60_pct_of_area']:,.0f}% ของพื้นที่เขต "
+            "แปลว่าปลูกอย่างเดียวไม่พอ ต้องลดการปล่อยจากรถด้วย" if not row["planting_alone_feasible"] else "")),
         ("กล้อง CCTV", f"{row['cameras']}", "ตัว", ""),
     ])
 
@@ -666,7 +694,10 @@ with tab_dist:
     if qi.strip():
         ptab = ptab[ptab["intersection_key"].str.contains(qi.strip(), regex=False)]
     st.caption(f"{len(ptab)} จาก {len(pts)} แยก")
-    st.dataframe(ptab[["intersection_key", "total", "roads", "month_th"]], hide_index=True, column_config={
+    if ptab.empty:
+        st.info("ไม่พบทางแยกที่ค้นหา")
+    else:
+      st.dataframe(ptab[["intersection_key", "total", "roads", "month_th"]], hide_index=True, column_config={
         "intersection_key": st.column_config.TextColumn("ทางแยก", pinned=True),
         "total": st.column_config.NumberColumn("รถรวมต่อวัน", format="localized"),
         "roads": "จำนวนถนน", "month_th": "เดือนที่สำรวจ"})
