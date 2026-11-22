@@ -80,7 +80,8 @@ st.markdown(
 .page-title { font-size: 1.5rem; font-weight: 700; line-height: 1.4; margin: 0;
   font-family: "Sukhumvit Set", Thonburi, "Noto Sans Thai", "Leelawadee UI", "Source Sans", sans-serif; }
 .sub { color: #5E5C55; font-size: .85rem; margin: 0 0 .5rem; }
-.lead { font-size: 1.05rem; margin: .2rem 0 .6rem; }
+.lead { font-size: 1.15rem; margin: .1rem 0 .2rem; }
+[data-testid="stVerticalBlock"] { gap: .6rem; }
 .strip { display: flex; flex-wrap: wrap; gap: 6px 22px; padding: 8px 12px; background: #FFFFFF;
          border: 1px solid #E3E1DA; border-radius: 10px; margin-bottom: .6rem; font-size: .85rem; color: #5E5C55; }
 .strip b { color: #1C1C1A; font-size: 1.05rem; margin-right: 4px; }
@@ -311,32 +312,29 @@ if picked:
     st.sidebar.caption("แชร์เขตนี้ได้ด้วยลิงก์ในแถบที่อยู่ของเบราว์เซอร์")
 st.sidebar.divider()
 st.sidebar.caption(
-    f"""**เกี่ยวกับข้อมูล**  
-นับรถ {period} ({T["silver.traffic_count"]["intersection_key"].nunique()} ทางแยก แต่ละเขตสำรวจคนละเดือน)  
-สัดส่วนจักรยานยนต์ประมาณจากกล้อง CCTV 100 ตัว  
-พื้นที่สีเขียว: Rocket Media Lab 2568  
-ตัวเลขเป็นค่าประมาณ ใช้เทียบระหว่างเขต""")
+    f"""นับรถ {period} · {T["silver.traffic_count"]["intersection_key"].nunique()} ทางแยก  
+ค่าประมาณ ใช้เทียบระหว่างเขต""")
 
 emis_total, seq_total = df["emission_t_year"].sum(), df["sequestration_t_year"].sum()
 
-st.markdown('<div class="page-title" role="heading" aria-level="1">คาร์บอนจากรถกับพื้นที่สีเขียว 50 เขตกรุงเทพฯ</div>'
-            f'<div class="sub">ข้อมูลนับรถ {period} · พื้นที่สีเขียวปี 2568</div>', unsafe_allow_html=True)
+st.markdown('<div class="page-title" role="heading" aria-level="1">คาร์บอนจากรถกับพื้นที่สีเขียว 50 เขตกรุงเทพฯ</div>',
+            unsafe_allow_html=True)
 tab_map, tab_cmp, tab_dist, tab_src = st.tabs(["แผนที่", "เปรียบเทียบ", "รายเขต", "ที่มาข้อมูล"])
 
 # ---------- tab 1: map ----------
 with tab_map:
     st.markdown(
-        f'<div class="lead">รถในกรุงเทพฯ ปล่อย CO2 ประมาณ <b>{tons(emis_total)} ตันต่อปี</b> '
-        f'ต้นไม้ดูดซับได้ราว <b>{seq_total / emis_total:.1%}</b> '
-        f'(ต้องมีต้นไม้มากกว่าตอนนี้ราว {emis_total / seq_total:,.0f} เท่าจึงจะดูดซับได้หมด)</div>'
-        f'<div class="sub">ค่าประมาณจากการนับรถช่วงกลางวัน 7-19 น. และค่า CO2 เฉลี่ยของรถแต่ละประเภท '
-        f'ใช้เทียบระหว่างเขต ไม่ใช่ค่าที่วัดได้จริง</div>',
-        unsafe_allow_html=True)
+        f'<div class="lead">รถปล่อย CO2 <b>{tons(emis_total)} ตันต่อปี</b> ต้นไม้ดูดซับได้แค่ <b>{seq_total / emis_total:.1%}</b>'
+        + tip(f"ต้องมีต้นไม้มากกว่าตอนนี้ราว {emis_total / seq_total:,.0f} เท่าจึงจะดูดซับได้หมด · "
+              "ค่าประมาณจากการนับรถช่วง 7-19 น. และค่า CO2 เฉลี่ยของรถแต่ละประเภท ใช้เทียบระหว่างเขต ไม่ใช่ค่าที่วัดได้จริง "
+              "· จำนวนจักรยานยนต์ประมาณจากกล้อง CCTV 100 ตัว · พื้นที่สีเขียวจาก Rocket Media Lab ปี 2568")
+        + '</div>', unsafe_allow_html=True)
 
     if hasattr(st, "segmented_control"):
-        metric = st.segmented_control("แสดงบนแผนที่", VIEWS, default=VIEWS[0], key="view") or VIEWS[0]
+        metric = st.segmented_control("แสดงบนแผนที่", VIEWS, default=VIEWS[0], key="view",
+                                      label_visibility="collapsed") or VIEWS[0]
     else:
-        metric = st.radio("แสดงบนแผนที่", VIEWS, horizontal=True, key="view")
+        metric = st.radio("แสดงบนแผนที่", VIEWS, horizontal=True, key="view", label_visibility="collapsed")
 
     style = df.copy()
     style["sev"], classes = severity_classes(metric, style)
@@ -352,21 +350,22 @@ with tab_map:
              "รถบนถนนหลัก": "รถบนถนนหลัก (คันต่อแยกต่อวัน)",
              "พื้นที่สีเขียวต่อคน": "พื้นที่สีเขียว (ตร.ม. ต่อคน)"}[metric]
     legend_help = {
-        "ระดับความวิกฤต": " · ".join(f"{TIER_SHORT[t]}: {TIER_MEANS[t]}" for t in (1, 2, 3, 4)),
-        "CO2 ต่อคน": "CO2 ที่รถในเขตปล่อย หารด้วยประชากรที่อยู่ในเขต แบ่ง 50 เขตเป็น 4 กลุ่มเท่ากัน",
-        "รถบนถนนหลัก": "แบ่ง 50 เขตเป็น 4 กลุ่มเท่ากันตามจำนวนรถบนถนนหลัก",
-        "พื้นที่สีเขียวต่อคน": "แบ่ง 50 เขตเป็น 4 กลุ่มเท่ากันตามพื้นที่สีเขียวต่อคน",
-    }[metric] + " · คลิกเพื่อดูเฉพาะกลุ่มนั้น คลิกซ้ำเพื่อยกเลิก"
+        "ระดับความวิกฤต": " · ".join(f"{TIER_SHORT[t]}: {TIER_MEANS[t]}" for t in (1, 2, 3, 4))
+                          + " · คิดจาก CO2 ต่อพื้นที่ เขตเล็กใจกลางเมืองจึงมีค่าสูง ดูแบบต่อคนได้ที่ปุ่ม 'CO2 ต่อคน'",
+        "CO2 ต่อคน": "CO2 จากรถ (กก. ต่อคน ต่อปี) = CO2 ที่รถในเขตปล่อย หารด้วยประชากรในเขต · แบ่ง 50 เขตเป็น 4 กลุ่มเท่ากัน",
+        "รถบนถนนหลัก": "รถบนถนนหลัก (คันต่อแยกต่อวัน) · แบ่ง 50 เขตเป็น 4 กลุ่มเท่ากัน",
+        "พื้นที่สีเขียวต่อคน": "พื้นที่สีเขียว (ตร.ม. ต่อคน) · แบ่ง 50 เขตเป็น 4 กลุ่มเท่ากัน",
+    }[metric] + " · คลิกกลุ่มเพื่อดูเฉพาะกลุ่มนั้น คลิกซ้ำเพื่อยกเลิก"
     store = st.session_state.setdefault("hl_store", {})
     opts = [s for s, _ in classes]
     if hl_key not in st.session_state:
         st.session_state[hl_key] = [s for s in store.get(hl_key, []) if s in opts]
     lab = {s: f"{label} · {counts.get(s, 0)} เขต" for s, label in classes}
-    hl = st.pills(title, opts, selection_mode="multi", format_func=lab.get, key=hl_key, help=legend_help) or []
+    c_leg, c_tip = st.columns([14, 1], vertical_alignment="center")
+    hl = c_leg.pills(title, opts, selection_mode="multi", format_func=lab.get, key=hl_key,
+                     label_visibility="collapsed") or []
+    c_tip.markdown(tip(legend_help), unsafe_allow_html=True)
     store[hl_key] = list(hl)
-    if metric == "ระดับความวิกฤต":
-        st.caption("คิด CO2 ต่อพื้นที่ เขตเล็กใจกลางเมืองที่รถผ่านมากจึงมีค่าสูง "
-                   "กด 'CO2 ต่อคน' เพื่อดูเทียบตามจำนวนคนที่อยู่ในเขต")
     css = "".join(
         f'.st-key-{hl_key} button[data-variant="pills"]:nth-of-type({i + 1})::before {{ content: ""; display: inline-block; '
         f'width: 13px; height: 13px; border-radius: 3px; margin-right: 7px; background: {SEV[s]}; flex: none; }}'
@@ -428,7 +427,7 @@ with tab_map:
     else:
         m_col, p_col = st.container(), None
     with m_col:
-        show_deck(deck, height=560, tooltip=tooltip, key="main_map", labels=labels, clickable=True,
+        show_deck(deck, height=640, tooltip=tooltip, key="main_map", labels=labels, clickable=True,
                   selected=picked, focus=focus, on_change=pick_from_map)
 
     if picked:   # summary of the selected district, next to the map
