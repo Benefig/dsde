@@ -9,6 +9,17 @@ streamlit run dashboard/app.py
 
 Run it from the repo root so `.streamlit/config.toml` is picked up.
 
+Check that the app shows the lake data correctly: open `dashboard/check_data.ipynb` (kernel **Python (dsde .venv)**,
+same `.env`) and run all cells, or run it from the repo root:
+
+```bash
+python -m jupyter nbconvert --to notebook --execute --inplace dashboard/check_data.ipynb
+```
+
+It compares the app's loaded data with its own SQL on the lake, checks the gold rules the dashboard relies on
+(net = emission - sequestration, tier conditions, ...), compares the CSV snapshots in `dashboard/data/`,
+shows when `gold.district_priority` was last rebuilt, and the last cell fails if any check fails.
+
 Data comes from the lakehouse (gold + silver tables) through `dashboard/lake.py`, using the same `.env` as the
 notebooks (`LAKE_MODE=cloud` for the shared Supabase/R2 lake, see `docs/cloud_lakehouse_setup.md`).
 `LAKE_SNAPSHOT_DIR=<folder>` reads Parquet copies instead; make one with `python dashboard/lake.py <folder>`.
