@@ -1,0 +1,7 @@
+{
+ "weights": "bestMax.pt",
+ "conf": 0.25,
+ "imgsz": 640,
+ "rows": 61319,
+ "updated": "2026-11-21T00:00:00"
+}

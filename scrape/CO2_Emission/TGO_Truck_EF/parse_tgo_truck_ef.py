@@ -11,7 +11,7 @@ then run:
     python parse_tgo_truck_ef.py                       # reads input/TGO_emission_factors_2569.pdf
     python parse_tgo_truck_ef.py --pdf other.pdf --out my_folder
 
-Output : output/truck_emission_factors.csv   one row per item (188 expected), UTF-8 with BOM for Excel
+Output : raw_output/truck_emission_factors.csv   one row per item (188 expected), UTF-8 with BOM for Excel
          Columns: item_no, name_th, description_th, unit, factor_kgco2e_per_unit, source, updated,
                   vehicle_th, drive_mode, loading_pct, max_payload_ton, fuel
          unit = km  -> kg CO2e per vehicle-km;   unit = tkm -> kg CO2e per tonne-km.
@@ -121,7 +121,7 @@ def enrich(row: dict) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--pdf", default=str(HERE / "input" / "TGO_emission_factors_2569.pdf"))
-    ap.add_argument("--out", default=str(HERE / "output"))
+    ap.add_argument("--out", default=str(HERE / "raw_output"))
     args = ap.parse_args()
     pdf = Path(args.pdf)
     if not pdf.exists():
