@@ -23,6 +23,8 @@ TABLES = {
     "gold.district_carbon_balance": "SELECT * FROM cctv.gold.district_carbon_balance",
     "gold.district_vehicle_emission": "SELECT * FROM cctv.gold.district_vehicle_emission",
     "gold.model_parameter": "SELECT * FROM cctv.gold.model_parameter",
+    "gold.district_priority_score": "SELECT * FROM cctv.gold.district_priority_score",   # notebook 13: score Pd, level 1-5
+    "gold.priority_score_parameter": "SELECT * FROM cctv.gold.priority_score_parameter",
     "silver.district_traffic_mean": "SELECT * FROM cctv.silver.district_traffic_mean",
     "silver.traffic_count": "SELECT * FROM cctv.silver.traffic_count",
     "silver.camera_info": "SELECT * FROM cctv.silver.camera_info",

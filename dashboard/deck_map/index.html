@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="https://api.tiles.mapbox.com/mapbox-gl-js/v1.13.0/mapbox-gl.css">
 <script src="https://cdn.jsdelivr.net/npm/@deck.gl/jupyter-widget@9.3.2/dist/index.js"></script>
 <style>
-  html, body { margin: 0; padding: 0; overflow: hidden; background: #F5F8F6;
+  html, body { margin: 0; padding: 0; overflow: hidden; background: #EEF3E8;
                font-family: "Sarabun", "Sukhumvit Set", Thonburi, "Noto Sans Thai", "Leelawadee UI", sans-serif; }
   #map { position: relative; width: 100%; height: 100vh; border-radius: 20px; overflow: hidden; }
   #map canvas { z-index: 1; background: none; }
@@ -26,7 +26,7 @@
   .mlabel { position: absolute; z-index: 4; transform: translate(-50%, -50%); pointer-events: none; white-space: nowrap;
             font-weight: 700; font-size: 13px; color: #111;
             background: rgba(255,255,255,.88); padding: 1px 6px; border-radius: 4px; border: 1px solid #111; }
-  .mlabel.main { z-index: 6; background: #111; color: #fff; font-size: 14px; }
+  .mlabel.main { z-index: 6; background: #14492F; color: #fff; font-size: 14px; }
   .mlabel.small { z-index: 3; font-size: 11px; font-weight: 600; background: none; border: 0; padding: 0;
                   text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 2px #fff; }
 </style>
@@ -144,7 +144,10 @@
   if (window.ResizeObserver) {
     new ResizeObserver(function () {
       const w = el.clientWidth, v = vp();
-      if (v && lastW && w && Math.abs(w - lastW) > 8 && !active && !focusId) {
+      const fb = args.focus && args.focus.id === focusId && fit(args.focus.bbox);
+      if (v && lastW && w && Math.abs(w - lastW) > 8 && !active && fb) {
+        deck.setProps({initialViewState: Object.assign(fb, {pitch: 0, bearing: 0})});   // keep the picked district fitted
+      } else if (v && lastW && w && Math.abs(w - lastW) > 8 && !active && !focusId) {
         const lng = v.longitude, lat = v.latitude;   // zoom with the width so the same area stays visible
         deck.setProps({initialViewState: {longitude: lng, latitude: lat, zoom: v.zoom + Math.log2(w / lastW),
                                           pitch: 0, bearing: 0}});
@@ -152,6 +155,18 @@
       if (w) lastW = w;
       placeLabels();
     }).observe(el);
+  }
+
+  // centre and zoom that fit a [minLon, minLat, maxLon, maxLat] box in the map (web mercator, 512px tiles)
+  function fit(b) {
+    const W = el.clientWidth, H = el.clientHeight || args.height;
+    if (!b || !W || !H) return null;
+    const pad = Math.max(48, 0.28 * Math.min(W, H)), my = function (lat) { const s = Math.sin(lat * Math.PI / 180); return Math.log((1 + s) / (1 - s)) / (4 * Math.PI); };
+    const dx = (b[2] - b[0]) / 360, dy = my(b[3]) - my(b[1]);
+    const zx = Math.log2((W - 2 * pad) / 512 / Math.max(dx, 1e-6)), zy = Math.log2((H - 2 * pad) / 512 / Math.max(dy, 1e-6));
+    const yc = (my(b[1]) + my(b[3])) / 2;
+    const lat = Math.atan(Math.sinh(yc * 2 * Math.PI)) * 180 / Math.PI;
+    return {longitude: (b[0] + b[2]) / 2, latitude: lat, zoom: Math.max(args.min_zoom || 8, Math.min(13, zx, zy))};   // leave room to see the neighbours
   }
 
   let focusId = null;
@@ -176,8 +191,8 @@
     if (a.focus && a.focus.id !== focusId) {
       focusId = a.focus.id;
       if (a.focus.lon !== undefined) {
-        deck.setProps({initialViewState: {longitude: a.focus.lon, latitude: a.focus.lat, zoom: a.focus.zoom,
-                                          pitch: 0, bearing: 0, transitionDuration: 600}});
+        const f = fit(a.focus.bbox) || {longitude: a.focus.lon, latitude: a.focus.lat, zoom: a.focus.zoom};
+        deck.setProps({initialViewState: Object.assign(f, {pitch: 0, bearing: 0, transitionDuration: 600})});
       }
     }
     setHint();
