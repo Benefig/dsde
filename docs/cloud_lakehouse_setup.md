@@ -76,11 +76,11 @@ S3_SECRET_ACCESS_KEY=...
 
 ## 5. First run (this is the test)
 
-1. Open `lakehouse_notebooks/setup/00_lake_setup_T02.ipynb`, kernel **Python (dsde .venv)**, run all cells.
+1. Open `1_data_engineering/00_setup/lake_setup.ipynb`, kernel: the repo's `.venv`, run all cells.
    - The setup cell must print `Mode    : cloud`.
    - The smoke test must print `pyducklake smoke test: PASS`.
    - The first run downloads the DuckDB extensions `postgres`, `httpfs` and `ducklake` (a few MB).
-2. Run `lakehouse_notebooks/cctv/01_bronze_silver_ingest_T03.ipynb` (needs the local dataset, see README 2.3).
+2. Run `1_data_engineering/01_cctv/bronze_silver_ingest.ipynb` (needs the local dataset, see README 2.3).
 3. Check the result:
    - `flow()` shows 100 / 61,319 / 100 / 61,319 rows (same as local).
    - The R2 dashboard shows Parquet files under `cctv-lake/`.
@@ -104,7 +104,7 @@ flow()                                                      # row counts per tab
 catalog.load_table(("silver", "image_manifest")).scan().to_pandas()
 ```
 
-You do **not** need to re-run notebooks 00 and 01. Only run 01 again if the owner asks.
+You do **not** need to re-run notebooks `lake_setup` and `bronze_silver_ingest`. Only run `bronze_silver_ingest` again if the owner asks.
 
 ## 7. Team rules for a shared lake
 
@@ -112,7 +112,7 @@ You do **not** need to re-run notebooks 00 and 01. Only run 01 again if the owne
 - Do not run the same ingest notebook at the same time as someone else. Two commits on the same table can conflict (pyducklake raises `CommitFailedError`). Wait and run again.
 - `RESET = True` is blocked in cloud mode on purpose. Never drop or overwrite tables you do not own.
 - Never delete files in the bucket by hand. DuckLake tracks them in the catalog.
-- Time travel is your safety net: `scan().with_snapshot(id)` reads an earlier state (see notebook 01, step 8).
+- Time travel is your safety net: `scan().with_snapshot(id)` reads an earlier state (see notebook `bronze_silver_ingest`, step 8).
 - To work **offline or experiment safely**, set `LAKE_MODE=local` in `.env`. You get a private lake in `./lake`.
 - When the course ends: rotate or delete the Supabase database password and the R2 token.
 
@@ -130,7 +130,7 @@ You do **not** need to re-run notebooks 00 and 01. Only run 01 again if the owne
 | `DATA_PATH parameter ... does not match` | A teammate has a different `S3_BUCKET` or `S3_PREFIX`. All values must be identical. |
 | `Extension "postgres"/"httpfs" ... could not be downloaded` | Network problem. Retry. Extensions are cached after the first download. |
 | Slow queries | Each query crosses the internet. Do heavy work on a pandas copy: `df = table.scan().to_pandas()`. |
-| Want to go back to local | Set `LAKE_MODE=local` (or delete the line) and run 00 then 01. |
+| Want to go back to local | Set `LAKE_MODE=local` (or delete the line) and run `lake_setup` then `bronze_silver_ingest`. |
 
 ## 9. How it works (for the report)
 
