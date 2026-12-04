@@ -9,6 +9,7 @@ LAKE_SNAPSHOT_DIR=<folder> reads the same tables from Parquet files named
 from __future__ import annotations
 
 import os
+import re
 import socket
 from pathlib import Path
 
@@ -56,6 +57,19 @@ def _mask(msg: str) -> str:
     return msg
 
 
+def _open_catalog(Catalog, uri: str, data_path: str, props: dict | None):
+    """Open the catalog. DuckLake compares DATA_PATH with the stored one as text, so "C:/..." and "c:/..." differ:
+    when it is the same local folder, open with the stored spelling (same rule as the notebooks' setup cell)."""
+    try:
+        return Catalog(CATALOG_NAME, uri, data_path=data_path, properties=props)
+    except Exception as e:
+        m = re.search(r'existing data path in the catalog "(.+?)"', str(e))
+        same = lambda p: os.path.normcase(os.path.normpath(p))
+        if props is None and m and same(m[1]) == same(data_path):   # props is None: local mode
+            return Catalog(CATALOG_NAME, uri, data_path=m[1], properties=props)
+        raise
+
+
 def _connect():
     """Open the catalog read-style (we only run SELECTs) and return the DuckDB connection."""
     import duckdb
@@ -92,7 +106,7 @@ def _connect():
     else:
         raise LakeError("LAKE_MODE ต้องเป็น local หรือ cloud")
     try:
-        catalog = Catalog(CATALOG_NAME, uri, data_path=data_path, properties=props)
+        catalog = _open_catalog(Catalog, uri, data_path, props)
     except Exception as e:  # never show passwords or keys
         raise LakeError(f"เชื่อมต่อ lake ไม่ได้: {type(e).__name__}: {_mask(str(e))}") from None
     return catalog.connection
