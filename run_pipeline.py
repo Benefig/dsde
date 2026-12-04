@@ -2,15 +2,15 @@
 
     python run_pipeline.py                 # process whatever is new or changed, end to end
     python run_pipeline.py --scrape        # also refresh the scraped sources first
-    python run_pipeline.py --only 07,09    # just some notebooks (numbers of the files)
-    python run_pipeline.py --from 07       # notebook 07 and everything after it
+    python run_pipeline.py --only gold_carbon_balance_tiers,gold_priority_score   # just some notebooks (file names)
+    python run_pipeline.py --from gold_carbon_balance_tiers                      # that notebook and everything after it
     python run_pipeline.py --dry-run       # show the plan, run nothing
 
 What it does, in order (each stage is skipped when there is nothing to do):
-  1. scrape   (only with --scrape) refresh the raw CSVs under scrape/. A failed scraper is a warning: the CSV from the last run is used.
-  2. predict  new CCTV images with no row in predictions/yolo_vehicle_counts.csv are run through the YOLO weights (GPU, resumable).
+  1. scrape   (only with --scrape) refresh the raw CSVs under 4_web_scraping/. A failed scraper is a warning: the CSV from the last run is used.
+  2. predict  new CCTV images with no row in 2_data_science/01_vehicle_counting/predictions/yolo_vehicle_counts.csv are run through the YOLO weights (GPU, resumable).
               Another model's file is never mixed in silently: change the weights with --repredict.
-  3. lake     every notebook in lakehouse_notebooks/ runs in number order (setup -> bronze/silver -> gold -> summary).
+  3. lake     every notebook listed in NOTEBOOKS runs in that order (setup -> bronze/silver -> gold -> summary).
               The notebooks are idempotent: file and row guards skip what is already loaded, changed data lands as a new
               batch (silver keeps the newest row per key), gold is rebuilt only if its result differs.
   4. summary  rows per table, the snapshots this run created, tiers and the Top 10.
@@ -33,20 +33,37 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-PRED_CSV = ROOT / "predictions" / "yolo_vehicle_counts.csv"
-PRED_META = ROOT / "predictions" / "yolo_vehicle_counts.model.json"
+PRED_CSV = ROOT / "2_data_science" / "01_vehicle_counting" / "predictions" / "yolo_vehicle_counts.csv"
+PRED_META = ROOT / "2_data_science" / "01_vehicle_counting" / "predictions" / "yolo_vehicle_counts.model.json"
+NOTEBOOK_DIRS = ("1_data_engineering", "2_data_science")
+# run order (a notebook comes after everything it reads); add every new notebook here
+NOTEBOOKS = [
+    "1_data_engineering/00_setup/lake_setup.ipynb",
+    "1_data_engineering/01_cctv/bronze_silver_ingest.ipynb",
+    "1_data_engineering/02_green_area/green_area_bronze_silver.ipynb",
+    "1_data_engineering/03_co2_emission/COemit_bronze_silver.ipynb",
+    "1_data_engineering/04_traffic/traffic_density_bronze_silver.ipynb",
+    "1_data_engineering/03_co2_emission/co2_class_average.ipynb",
+    "1_data_engineering/03_co2_emission/gold_co2_by_vehicle_class.ipynb",
+    "1_data_engineering/01_cctv/cctv_vehicle_counts_motorcycle_estimate.ipynb",
+    "1_data_engineering/05_geo/district_area_bronze_silver.ipynb",
+    "2_data_science/02_carbon_balance/gold_carbon_balance_tiers.ipynb",
+    "1_data_engineering/04_traffic/registered_vehicle_mix_check.ipynb",
+    "2_data_science/02_carbon_balance/gold_priority_score.ipynb",
+    "1_data_engineering/00_setup/run_summary.ipynb",   # read-only, after every table is built
+]
 IMG_PAT = re.compile(r"^(\d+)_.*_(\d{8})_(\d{6})\.jpg$", re.I)
 TRANSIENT = ("server closed the connection", "connection reset", "connection refused", "could not connect",
              "ssl syscall", "ssl connect error", "error for http get", "timeout expired", "temporary failure", "bad gateway", "service unavailable")
 
 # scrapers that run without arguments and write raw_output/ (cached, rate-limited, robots.txt checked inside each)
 SCRAPERS = [
-    "scrape/Geo/District_Area/scrape_district_area.py",
-    "scrape/Vehicle_Registration/DLT_Registered/scrape_dlt_registered.py",
-    "scrape/CO2_Emission/Carbon_Independent_Bus/scrape_carbon_independent_bus.py",
-    "scrape/CO2_Emission/COemit/scrape_ecosticker.py --output scrape/CO2_Emission/COemit/raw_output/ecosticker_vehicles.csv",
-    "scrape/Green_Area/Park_Green_Area/scrape_bkk_park.py",
-    "scrape/Traffic_Density/Dense/scrape_bangkok_vehicle_counts.py",
+    "4_web_scraping/Geo/District_Area/scrape_district_area.py",
+    "4_web_scraping/Vehicle_Registration/DLT_Registered/scrape_dlt_registered.py",
+    "4_web_scraping/CO2_Emission/Carbon_Independent_Bus/scrape_carbon_independent_bus.py",
+    "4_web_scraping/CO2_Emission/COemit/scrape_ecosticker.py --output 4_web_scraping/CO2_Emission/COemit/raw_output/ecosticker_vehicles.csv",
+    "4_web_scraping/Green_Area/Park_Green_Area/scrape_bkk_park.py",
+    "4_web_scraping/Traffic_Density/Dense/scrape_bangkok_vehicle_counts.py",
 ]
 
 
@@ -78,17 +95,22 @@ def load_env() -> None:
                 os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
 
-def notebooks() -> list[tuple[int, Path]]:
-    found = []
-    for p in (ROOT / "lakehouse_notebooks").glob("*/*.ipynb"):
-        m = re.match(r"^(\d+)_", p.name)
-        if m:
-            found.append((int(m.group(1)), p))
-    return sorted(found)
+def notebooks() -> list[Path]:
+    """NOTEBOOKS as paths. Stops when the list and the folders disagree, so no notebook is silently left out."""
+    on_disk = {p.relative_to(ROOT).as_posix() for d in NOTEBOOK_DIRS for p in (ROOT / d).glob("*/*.ipynb")}
+    unlisted, missing = sorted(on_disk - set(NOTEBOOKS)), sorted(set(NOTEBOOKS) - on_disk)
+    if unlisted or missing:
+        raise SystemExit(f"STOP: update NOTEBOOKS in run_pipeline.py. Not listed: {unlisted}; listed but missing: {missing}")
+    return [ROOT / rel for rel in NOTEBOOKS]
 
 
-def numbers(text: str | None) -> set[int]:
-    return {int(x) for x in text.split(",") if x.strip()} if text else set()
+def names(text: str | None) -> set[str]:
+    """Comma list of notebook file names (with or without .ipynb); unknown names stop the run."""
+    got = {x.strip().removesuffix(".ipynb") for x in (text or "").split(",") if x.strip()}
+    known = [Path(rel).stem for rel in NOTEBOOKS]
+    if got - set(known):
+        raise SystemExit(f"STOP: unknown notebook {sorted(got - set(known))}. Names: {', '.join(known)}")
+    return got
 
 
 # ---------------------------------------------------------------- stage 1: scrape
@@ -124,7 +146,7 @@ def stage_predict(py: str, a: argparse.Namespace) -> None:
     say("== 2. predict: vehicle counts for new images ==")
     images = [p.name for p in (data_dir() / "cctv_images").rglob("*.jpg")] if (data_dir() / "cctv_images").exists() else []
     if not images:
-        say("   no images found: using predictions/ as it is")
+        say("   no images found: using 2_data_science/01_vehicle_counting/predictions/ as it is")
         return
     weights = Path(a.weights)
     if not weights.is_absolute():
@@ -154,7 +176,7 @@ def stage_predict(py: str, a: argparse.Namespace) -> None:
         return
     if not weights.exists():
         raise SystemExit(f"   STOP: weights not found: {weights}")
-    cmd = [py, str(ROOT / "dataprep" / "predict_vehicle_counts.py"), "--weights", str(weights), "--out", str(PRED_CSV)]
+    cmd = [py, str(ROOT / "2_data_science" / "01_vehicle_counting" / "predict_vehicle_counts.py"), "--weights", str(weights), "--out", str(PRED_CSV)]
     t = time.time()
     r = subprocess.run(cmd, cwd=ROOT, env={**os.environ, "PYTHONUTF8": "1"})
     if r.returncode:
@@ -168,8 +190,8 @@ def stage_predict(py: str, a: argparse.Namespace) -> None:
 # ---------------------------------------------------------------- stage 3: notebooks
 def run_notebook(py: str, nb: Path, out_dir: Path, a: argparse.Namespace, env: dict) -> tuple[bool, str]:
     log = out_dir / (nb.stem + ".log")
-    cmd = [py, "-m", "jupyter", "nbconvert", "--to", "notebook", "--execute",
-           "--ExecutePreprocessor.kernel_name=dsde", "--ExecutePreprocessor.timeout=3600", str(nb)]
+    cmd = [py, "-m", "nbconvert", "--to", "notebook", "--execute",
+           "--ExecutePreprocessor.kernel_name=python3", "--ExecutePreprocessor.timeout=3600", str(nb)]
     cmd += ["--inplace"] if a.inplace else ["--output-dir", str(out_dir)]
     text = ""
     for attempt in range(1, a.retries + 2):
@@ -187,20 +209,22 @@ def run_notebook(py: str, nb: Path, out_dir: Path, a: argparse.Namespace, env: d
 
 
 def stage_notebooks(py: str, a: argparse.Namespace, out_dir: Path) -> tuple[bool, Path | None]:
-    say("== 3. lake: bronze -> silver -> gold (notebooks, in number order) ==")
-    only, skip = numbers(a.only), numbers(a.skip)
-    plan = [(n, p) for n, p in notebooks() if n >= (int(a.from_) if a.from_ else 0) and (not only or n in only) and n not in skip]
+    say("== 3. lake: bronze -> silver -> gold (notebooks, in the order of NOTEBOOKS) ==")
+    only, skip, start = names(a.only), names(a.skip), names(a.from_)
+    found = notebooks()
+    first = next((i for i, p in enumerate(found) if p.stem in start), 0)
+    plan = [p for p in found[first:] if (not only or p.stem in only) and p.stem not in skip]
     if not plan:
         say("   nothing selected")
         return True, None
     env = {**os.environ, "PYTHONUTF8": "1", "PIPELINE_RUN_START": datetime.now(timezone.utc).isoformat()}
     ok_all, summary_nb, results = True, None, []
-    for n, p in plan:
-        rel = p.relative_to(ROOT / "lakehouse_notebooks").as_posix()
+    for i, p in enumerate(plan):
+        rel = p.relative_to(ROOT).as_posix()
         if a.dry_run:
             say(f"   would run {rel}")
             continue
-        say(f"   [{n:02d}] {rel} ...")
+        say(f"   [{i + 1}/{len(plan)}] {rel} ...")
         t = time.time()
         ok, text = run_notebook(py, p, out_dir, a, env)
         results.append((rel, ok, time.time() - t))
@@ -208,12 +232,12 @@ def stage_notebooks(py: str, a: argparse.Namespace, out_dir: Path) -> tuple[bool
         if not ok:
             say("        " + "\n        ".join(text.strip().splitlines()[-18:]))
             say(f"        full log: {out_dir / (p.stem + '.log')}")
-            skipped = [q.name for m, q in plan if m > n]
+            skipped = [q.name for q in plan[i + 1:]]
             if skipped:
                 say(f"   stopped: later notebooks depend on this one, not run: {', '.join(skipped)}")
             ok_all = False
             break
-        if p.name.startswith("12_"):
+        if p.stem == "run_summary":
             summary_nb = p if a.inplace else out_dir / p.name
     return ok_all, summary_nb
 
@@ -222,7 +246,7 @@ def stage_notebooks(py: str, a: argparse.Namespace, out_dir: Path) -> tuple[bool
 def print_summary(nb_path: Path | None) -> None:
     say("== 4. summary ==")
     if not nb_path or not nb_path.exists():
-        say("   (summary notebook 12 did not run)")
+        say("   (summary notebook run_summary did not run)")
         return
     nb = json.loads(nb_path.read_text(encoding="utf-8"))
     for c in nb["cells"]:
@@ -237,12 +261,13 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="raw data -> bronze -> silver -> gold, one command", formatter_class=argparse.RawDescriptionHelpFormatter,
                                  epilog=__doc__.split("What it does")[0])
     ap.add_argument("--scrape", action="store_true", help="refresh the scraped raw CSVs first (slow, polite, needs internet)")
-    ap.add_argument("--weights", default="bestMax.pt", help="YOLO weights for new images (default: bestMax.pt)")
+    ap.add_argument("--weights", default="2_data_science/01_vehicle_counting/models/bestMax.pt",
+                    help="YOLO weights for new images (default: bestMax.pt in 2_data_science/01_vehicle_counting/models/)")
     ap.add_argument("--repredict", action="store_true", help="redo ALL images with --weights (old file is kept as .bak)")
     ap.add_argument("--no-predict", action="store_true", help="skip the prediction stage")
-    ap.add_argument("--only", help="comma list of notebook numbers, e.g. 07,09")
-    ap.add_argument("--from", dest="from_", help="start at this notebook number")
-    ap.add_argument("--skip", help="comma list of notebook numbers to skip")
+    ap.add_argument("--only", help="comma list of notebook names, e.g. gold_priority_score,run_summary")
+    ap.add_argument("--from", dest="from_", help="start at this notebook (name)")
+    ap.add_argument("--skip", help="comma list of notebook names to skip")
     ap.add_argument("--inplace", action="store_true", help="save outputs into the notebooks (default: executed copies in logs/)")
     ap.add_argument("--retries", type=int, default=2, help="retries per notebook on a dropped connection (default 2)")
     ap.add_argument("--dry-run", action="store_true", help="print the plan, run nothing")

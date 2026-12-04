@@ -8,17 +8,21 @@ pyarrow>=24
 pillow>=12
 pytz            # pyducklake snapshot calls fail without it
 tqdm>=4.66
-geopandas>=1.0  # dataprep/assign_district.py
+geopandas>=1.0  # 1_data_engineering/06_dataprep/assign_district.py
 
 # Notebooks
 jupyterlab>=4
 ipykernel>=6
 nbconvert>=7
 nbformat>=5
-pymupdf>=1.24   # scrape/CO2_Emission/TGO_Truck_EF/parse_tgo_truck_ef.py
+pymupdf>=1.24   # 4_web_scraping/CO2_Emission/TGO_Truck_EF/parse_tgo_truck_ef.py
 requests
 beautifulsoup4
+openpyxl        # 4_web_scraping/Traffic_Density
 
-# Dashboard (dashboard/app.py)
+# Dashboard (3_bi_dashboard/app.py)
 streamlit>=1.45  # pinned table columns
 pydeck>=0.9
+
+# Not installed by default: only needed to predict NEW CCTV images (2_data_science/01_vehicle_counting/predict_vehicle_counts.py).
+# Large, and a GPU needs the matching CUDA build of torch: pip install ultralytics

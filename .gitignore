@@ -11,14 +11,11 @@ lake/
 .env
 
 # dataprep: district boundary file (266 MB, over the GitHub file limit)
-dataprep/geo/
+1_data_engineering/06_dataprep/geo/
 *.geojson
 cache/
 _download_test/
-scrape/CO2_Emission/TGO_Truck_EF/input/
+4_web_scraping/CO2_Emission/TGO_Truck_EF/input/
 
 logs/
-predictions/*.bak*
-
-# the dashboard snapshot of the gold tables is the app default data: keep it in git
-!dashboard/data/
+2_data_science/01_vehicle_counting/predictions/*.bak*
