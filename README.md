@@ -116,7 +116,7 @@ Runs raw data -> bronze -> silver -> gold end to end and prints a summary (rows 
 | `python run_pipeline.py --repredict --weights bestMax.pt` | redo the YOLO counts for all images with other weights |
 | `python run_pipeline.py --dry-run` | show the plan, run nothing |
 
-Stages: (1) scrape, only with `--scrape`; (2) predict: images with no row in `predictions/yolo_vehicle_counts.csv` are run through the weights (default `bestMax.pt`, GPU, resumable; `predictions/yolo_vehicle_counts.model.json` records which model made the file, and two models are never mixed in one file); (3) every notebook in `lakehouse_notebooks/` in number order, with a retry when the cloud connection drops; (4) summary. A failed notebook stops the run, because the later ones depend on it. Executed copies and logs go to `logs/pipeline/<time>/` (git-ignored); `--inplace` saves outputs into the notebooks instead. Pipeline logic stays in the notebooks; `run_pipeline.py` only orders them.
+Stages: (1) scrape, only with `--scrape`; (2) predict: images with no row in `predictions/yolo_vehicle_counts.csv` are run through the weights (default `bestMax.pt`, GPU, resumable; `predictions/yolo_vehicle_counts.model.json` records which model made the file, and two models are never mixed in one file); (3) every notebook in `lakehouse_notebooks/` in number order (the summary, 12, last), with a retry when the cloud connection drops; (4) summary. A failed notebook stops the run, because the later ones depend on it. Executed copies and logs go to `logs/pipeline/<time>/` (git-ignored); `--inplace` saves outputs into the notebooks instead. Pipeline logic stays in the notebooks; `run_pipeline.py` only orders them.
 
 New or edited data, by kind:
 
@@ -133,7 +133,7 @@ New or edited data, by kind:
 jupyter lab
 ```
 
-Open the notebooks in `lakehouse_notebooks/`, choose the kernel **Python (dsde .venv)**, and run **in number order: 00, 01, then 02 to 10** (02–04 and 08 load the scraped CSVs under `scrape/`: 02 green area and parks, 03 CO2 emission factors, 04 BMA traffic counts and the 50 district codes, 08 district areas; 07 loads the model predictions; 06 and 09 are gold). Run each cell top to bottom.
+Open the notebooks in `lakehouse_notebooks/`, choose the kernel **Python (dsde .venv)**, and run **in number order: 00 to 11, then 13, then 12** (02–04 and 08 load the scraped CSVs under `scrape/`: 02 green area and parks, 03 CO2 emission factors, 04 BMA traffic counts and the 50 district codes, 08 district areas; 07 loads the model predictions; 06, 09, 11 and 13 are gold; 12 is the summary). Run each cell top to bottom.
 
 - In 01, step 3 hashes ~61k images (about 1 minute) and shows a progress bar.
 - `flow()` prints the row count of every table. Run it after any step to see the data move bronze → silver.
@@ -145,7 +145,15 @@ python -m jupyter nbconvert --to notebook --execute --inplace --ExecutePreproces
 python -m jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.kernel_name=dsde --ExecutePreprocessor.timeout=1800 lakehouse_notebooks/cctv/01_bronze_silver_ingest_T03.ipynb
 ```
 
-### 3.3 Expected result
+### 3.3 Dashboard
+
+```bash
+streamlit run dashboard/app.py
+```
+
+Reads the lake set in `.env`. It ranks **districts**; it does not recommend planting sites or places (not enough data). See [`dashboard/README.md`](dashboard/README.md).
+
+### 3.4 Expected result
 
 After notebook 01 the `flow()` table shows:
 
@@ -198,9 +206,10 @@ dsde/
 ├── requirements.txt
 ├── run_pipeline.py    (ONE COMMAND: predict new images, run every notebook raw -> bronze -> silver -> gold, print summary)
 ├── docs/data_contract.md
+├── dashboard/         (Streamlit app: app.py, lake.py, check_data.ipynb)
 ├── lakehouse_notebooks/
 │   ├── README.md                    (what is in each folder, run order, dependencies)
-│   ├── setup/         00_lake_setup_T02
+│   ├── setup/         00_lake_setup_T02, 12_run_summary_T14
 │   ├── cctv/          01_bronze_silver_ingest_T03, 07_cctv_vehicle_counts_motorcycle_estimate_T12
 │   ├── green_area/    02_green_area_bronze_silver_T05
 │   ├── co2_emission/  03_COemit_bronze_silver_T23, 05_co2_class_average_T13

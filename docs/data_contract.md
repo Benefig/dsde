@@ -72,7 +72,7 @@ Prediction and area bronze tables (same four ingest columns plus `source_url` fo
 
 | `bronze.dlt_registered_vehicle` (`lakehouse_notebooks/traffic/10_...`) | `scrape/Vehicle_Registration/DLT_Registered/raw_output/dlt_registered_vehicles.csv` (DLT cumulative registrations by vehicle type, month end) | `as_of_date, row_order, type_code, type_label, whole_kingdom, bangkok, regional, source_url` |
 
-Still to come: `candidate_sites` (T05, vacant-land layer).
+Dropped from scope: `candidate_sites` (vacant-land layer). There is not enough data to recommend planting sites or places.
 
 ## Silver (typed + validated)
 
@@ -93,7 +93,7 @@ Still to come: `candidate_sites` (T05, vacant-land layer).
 | `silver.dlt_registered_vehicle` (notebook 10) | (`as_of_date`, `row_order`) | `type_code`, `type_label`, `vehicle_class` (car = Sedan <= 7 seats, pickup_van, motorbike = private motorcycle, bus, truck; else null), `whole_kingdom`, `bangkok`, `regional` (registered stock, not vehicles on the road) |
 | `silver.detections` (T12) | `image_id` | `camera_id`, `ts`, `ts_source` (`ocr`\|`filename`), `district_id`, `subdistrict_id`, `n_car`, `n_motorcycle`, `n_bus`, `n_truck`, `n_total`, `lighting` (`day`\|`dusk`\|`night`), `is_valid` |
 
-Later silver tables: `candidate_sites` (T07). Population (T09) is `silver.green_area.population`: registered residents per district (Dept of Provincial Administration, via Rocket Media Lab). The analysis unit is the **district**, so no khwaeng-level population is needed.
+Population (T09) is `silver.green_area.population`: registered residents per district (Dept of Provincial Administration, via Rocket Media Lab). The analysis unit is the **district**, so no khwaeng-level population is needed.
 
 ## Gold
 
@@ -110,13 +110,15 @@ Built from silver only, rebuilt when the result differs (no change, no snapshot)
 
 | `gold.vehicle_mix_check` (notebook 10) | (`source`, `vehicle_class`) | motorbike, pickup_van, bus, truck vehicles **per car** for `dlt_registered_bangkok` (registered stock) and `cctv_current` (model detections), and `ratio_vs_dlt` (CCTV per-car / DLT per-car; 1 = same mix). Plausibility check of the prediction model, not ground truth |
 | `gold.district_priority` (notebook 09) | `district_id` | all 50 districts, one row each, ordered by `priority_rank`: `is_top10`, tier, population, `green_sqm_per_person`, canopy, emission, net, intensity, `top_emitting_class` and `top_class_share`, planting need and feasibility, action text. The Top 10 report (PD2) is `WHERE is_top10` |
+| `gold.district_priority_score` (notebook 13) | `district_id` | 50 rows: `i_score`, `g_score`, `o_score`, `priority_score` (Pd = 0.5 I* + 0.3 G* + 0.2 O*), `level` 1-5 (1 = most urgent), `score_rank`, `action_th`, `offset_ratio_pct`, `net_zero`. **The dashboard takes its level, rank and action text from here**, replacing the Tier of notebook 09 |
+| `gold.priority_score_parameter` (notebook 13) | `name` | weights, green target and level cut-offs of the score |
 | `gold.dashboard_district` (notebook 11) | `district_id` | 50 rows for the Streamlit dashboard: BMA traffic counts by vehicle type (`count_vehicles_main_road`, `count_vehicles_per_road`, `n_intersections`, `n_roads`), population and green area, `cameras`, and the **placeholder** `index_score`, `tier_th` (ดี / พอใช้ / เฝ้าระวัง / วิกฤต), `district_rank`, `few_points`. Not the carbon tier of `district_carbon_balance` |
 | `gold.dashboard_intersection` (notebook 11) | `district_id`, `intersection_key`, `time_band`, `report_month` | one row per intersection and time band (3,144), `report_month` as `YYYY-MM`, with coordinates |
 | `gold.dashboard_camera` (notebook 11) | `camera_id` | the 100 cameras with `district_id` (from `silver.cctv_vehicle_count`), location and coordinates |
 
 `district_carbon_balance` also has `canopy_to_add_p60_pct_of_area` (can exceed 100 %), `planting_alone_feasible` (needed canopy fits in the room up to the 30 % target), `max_absorption_at_target_t_year` and `emission_cut_needed_p60_t_year` (the part of the extra absorption that planting cannot deliver).
 
-Later gold tables: `green_ratio` (subdistrict level), `candidate_sites`.
+Not built: subdistrict `green_ratio` and `candidate_sites`. The analysis unit is the district; no planting sites are recommended.
 
 ## Rules
 

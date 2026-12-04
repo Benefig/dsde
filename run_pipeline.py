@@ -10,7 +10,7 @@ What it does, in order (each stage is skipped when there is nothing to do):
   1. scrape   (only with --scrape) refresh the raw CSVs under scrape/. A failed scraper is a warning: the CSV from the last run is used.
   2. predict  new CCTV images with no row in predictions/yolo_vehicle_counts.csv are run through the YOLO weights (GPU, resumable).
               Another model's file is never mixed in silently: change the weights with --repredict.
-  3. lake     every notebook in lakehouse_notebooks/ runs in number order (setup -> bronze/silver -> gold -> summary).
+  3. lake     every notebook in lakehouse_notebooks/ runs in number order, the summary (12) last (setup -> bronze/silver -> gold -> summary).
               The notebooks are idempotent: file and row guards skip what is already loaded, changed data lands as a new
               batch (silver keeps the newest row per key), gold is rebuilt only if its result differs.
   4. summary  rows per table, the snapshots this run created, tiers and the Top 10.
@@ -84,7 +84,8 @@ def notebooks() -> list[tuple[int, Path]]:
         m = re.match(r"^(\d+)_", p.name)
         if m:
             found.append((int(m.group(1)), p))
-    return sorted(found)
+    # number order, except the read-only run summary (12) which goes after every table has been built
+    return sorted(found, key=lambda f: (f[1].name.startswith("12_"), f[0]))
 
 
 def numbers(text: str | None) -> set[int]:
@@ -195,7 +196,7 @@ def stage_notebooks(py: str, a: argparse.Namespace, out_dir: Path) -> tuple[bool
         return True, None
     env = {**os.environ, "PYTHONUTF8": "1", "PIPELINE_RUN_START": datetime.now(timezone.utc).isoformat()}
     ok_all, summary_nb, results = True, None, []
-    for n, p in plan:
+    for i, (n, p) in enumerate(plan):
         rel = p.relative_to(ROOT / "lakehouse_notebooks").as_posix()
         if a.dry_run:
             say(f"   would run {rel}")
@@ -208,7 +209,7 @@ def stage_notebooks(py: str, a: argparse.Namespace, out_dir: Path) -> tuple[bool
         if not ok:
             say("        " + "\n        ".join(text.strip().splitlines()[-18:]))
             say(f"        full log: {out_dir / (p.stem + '.log')}")
-            skipped = [q.name for m, q in plan if m > n]
+            skipped = [q.name for _, q in plan[i + 1:]]
             if skipped:
                 say(f"   stopped: later notebooks depend on this one, not run: {', '.join(skipped)}")
             ok_all = False
